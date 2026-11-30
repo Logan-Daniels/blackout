@@ -55,3 +55,5 @@
 **Tournaments hide knockout matchups by default,** as the World Cup edition did: on the World Cup filter the round of 32 onwards shows only the round name until the day slider passes the day before the match (or the match is revealed on its own). Other leagues keep matchups visible unless the Spoilers setting is on.
 
 **The World Cup edition's logo is back** (the referee showing SPOILER a red card, with the BLACKOUT wordmark in Archivo), replacing the boxed BLACK|OUT wordmark, which looked too like other well-known logos. The white mark is inverted in light mode, keeping the card red.
+
+**Every player card shows a club crest and a country flag.** The crest is the club at the time for the World Cup (from the World Cup edition's squad data) and otherwise ESPN's current team, for every sport. The flag comes from ESPN for soccer players and from the birthplace for everyone else: Canadian province and US state codes map to Canada and the United States, and three-letter country codes ("Cologne, GER") to their countries, with the country named in the page's language.

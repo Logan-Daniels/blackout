@@ -16,6 +16,31 @@ async function nothingLaterHidden(e, teamId) {
   }
   return true;
 }
+// "Montreal, PQ" -> Canada, "Akron, OH" -> United States, "Santo Domingo, Dominican Republic" -> its flag
+const PROV = new Set('AB BC MB NB NL NS NT NU ON PE PQ QC SK YT'.split(' '));
+const ISO = { 'United States': 'us', USA: 'us', Canada: 'ca', 'Dominican Republic': 'do', Venezuela: 've', Cuba: 'cu', 'Puerto Rico': 'pr', Mexico: 'mx', Japan: 'jp',
+  'South Korea': 'kr', Korea: 'kr', Taiwan: 'tw', Panama: 'pa', Colombia: 'co', Nicaragua: 'ni', Curacao: 'cw', 'Curaçao': 'cw', Aruba: 'aw', Bahamas: 'bs', Brazil: 'br',
+  Australia: 'au', 'New Zealand': 'nz', Sweden: 'se', Finland: 'fi', Russia: 'ru', 'Czech Republic': 'cz', Czechia: 'cz', Slovakia: 'sk', Germany: 'de', Switzerland: 'ch',
+  Latvia: 'lv', Denmark: 'dk', Norway: 'no', Austria: 'at', France: 'fr', Belarus: 'by', Ukraine: 'ua', Kazakhstan: 'kz', Slovenia: 'si', Italy: 'it', Spain: 'es',
+  'United Kingdom': 'gb', England: 'gb-eng', Scotland: 'gb-sct', Wales: 'gb-wls', Ireland: 'ie', Netherlands: 'nl', Belgium: 'be', Serbia: 'rs', Croatia: 'hr',
+  Greece: 'gr', Lithuania: 'lt', Turkey: 'tr', Israel: 'il', Nigeria: 'ng', Cameroon: 'cm', Senegal: 'sn', 'South Sudan': 'ss', Congo: 'cg', 'DR Congo': 'cd',
+  Ghana: 'gh', Mali: 'ml', Argentina: 'ar', Uruguay: 'uy', Bosnia: 'ba', Montenegro: 'me', Georgia: 'ge', Poland: 'pl', Portugal: 'pt', Haiti: 'ht', Jamaica: 'jm' };
+// ESPN writes foreign birthplaces with three-letter country codes ("Cologne, GER")
+const IOC = { FIN: 'fi', SWE: 'se', RUS: 'ru', CZE: 'cz', SVK: 'sk', GER: 'de', SUI: 'ch', LAT: 'lv', DEN: 'dk', NOR: 'no', AUT: 'at', BLR: 'by', KAZ: 'kz',
+  SLO: 'si', SVN: 'si', FRA: 'fr', GBR: 'gb', ENG: 'gb-eng', SCO: 'gb-sct', WAL: 'gb-wls', AUS: 'au', ITA: 'it', UKR: 'ua', NED: 'nl', BEL: 'be', POL: 'pl', HUN: 'hu',
+  JPN: 'jp', KOR: 'kr', CHN: 'cn', TPE: 'tw', DOM: 'do', VEN: 've', CUB: 'cu', PUR: 'pr', MEX: 'mx', PAN: 'pa', COL: 'co', NCA: 'ni', CUW: 'cw', ARU: 'aw', BAH: 'bs',
+  BRA: 'br', NZL: 'nz', ESP: 'es', POR: 'pt', SRB: 'rs', CRO: 'hr', GRE: 'gr', LTU: 'lt', EST: 'ee', TUR: 'tr', ISR: 'il', NGA: 'ng', CMR: 'cm', SEN: 'sn', GHA: 'gh',
+  ARG: 'ar', URU: 'uy', IRL: 'ie', JAM: 'jm', HAI: 'ht', RSA: 'za', BIH: 'ba', MNE: 'me', GEO: 'ge', ISL: 'is', MLI: 'ml', SSD: 'ss', COD: 'cd', CGO: 'cg', EGY: 'eg',
+  MAR: 'ma', ALG: 'dz', TUN: 'tn', CIV: 'ci', KEN: 'ke', USA: 'us', CAN: 'ca' };
+const NAMES = typeof Intl.DisplayNames === 'function' ? (l => { try { return new Intl.DisplayNames([l], { type: 'region' }); } catch { return null; } }) : () => null;
+function birthFlag(place) {
+  const last = String(place || '').split(',').map(x => x.trim()).filter(Boolean).at(-1);
+  if (!last) return null;
+  const cc = /^[A-Z]{2}$/.test(last) ? (PROV.has(last) ? 'ca' : 'us') : IOC[last] || ISO[last];
+  if (!cc) return null;
+  const dn = NAMES(document.documentElement.lang)?.of(cc.slice(0, 2).toUpperCase()); // country name in the page's language
+  return { n: cc === 'ca' ? t('c_CA') : cc === 'us' ? t('c_US') : (cc.startsWith('gb-') || !dn ? last : dn), l: `https://flagcdn.com/${cc}.svg` };
+}
 const tab = (head, rows) => `<div class="ptw"><table class="ptab"><tr>${head.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c ?? '')}</td>`).join('')}</tr>`).join('')}</table></div>`;
 export async function openCard(e, id, side, info = {}) {
   const L = D.index.leagues[e.lg], T = team(e.lg, side ? e.h : e.a), teamId = side ? e.h : e.a;
@@ -42,15 +67,12 @@ export async function openCard(e, id, side, info = {}) {
   const size = metric ? [inch && `${Math.round(inch * 2.54)} cm`, lb && `${Math.round(lb * 0.4536)} kg`] : [a.displayHeight, a.displayWeight];
   box.querySelector('.pbio').textContent = [a.displayJersey, a.position?.displayName, T.n, a.age && t('age', { n: a.age }), ...size, L.sp === 'soccer' ? null : a.citizenship].filter(Boolean).join(' · '); // soccer shows nationality as a flag below
   const body = box.querySelector('.pbody'), parts = [];
-  // soccer: country flag and club crest (the club at the time for a finished tournament, else the current one;
-  // left out when it is the team in this game)
-  if (L.sp === 'soccer') {
-    const club = rec?.cl ? { n: rec.cl, l: rec.cr } : a.team?.displayName ? { n: a.team.displayName, l: a.team.logos?.[0]?.href } : null;
-    const flag = a.flag?.href ? { n: a.flag.alt || a.citizenship || '', l: a.flag.href } : null;
-    const bits = [flag, club && club.n !== T.n ? club : null].filter(Boolean);
-    if (bits.length) parts.push(`<div class="pmeta">${bits.map(b => `<span>${b.l ? `<img src="${esc(b.l)}" alt="">` : ''}${esc(b.n)}</span>`).join('')}</div>`);
-  }
-  if (info.line?.length) parts.push(isRevealed(e) ? `<h3>${esc(t('this_game'))}</h3>${tab(info.line.map(x => x[0]), [info.line.map(x => x[1])])}` : `<p class="hint">${esc(t('stats_reveal'))}</p>`);
+  // the player's club crest and country flag, for every sport: the club at the time for a finished
+  // tournament, otherwise ESPN's current team; the flag from ESPN (soccer) or from the birthplace
+  const club = rec?.cl ? { n: rec.cl, l: rec.cr || a.team?.logos?.[0]?.href } : a.team?.displayName ? { n: a.team.displayName, l: a.team.logos?.[0]?.href } : null;
+  const flag = a.flag?.href ? { n: a.flag.alt || a.citizenship || '', l: a.flag.href } : birthFlag(a.displayBirthPlace);
+  const bits = [club, flag].filter(Boolean);
+  if (bits.length) parts.push(`<div class="pmeta">${bits.map(b => `<span>${b.l ? `<img src="${esc(b.l)}" alt="">` : ''}${esc(b.n)}</span>`).join('')}</div>`);
   const st = ov?.statistics;
   if (st?.splits?.length && st.labels?.length) {
     if (!isRevealed(e)) { if (!info.line?.length) parts.push(`<p class="hint">${esc(t('stats_reveal'))}</p>`); }
