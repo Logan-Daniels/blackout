@@ -174,3 +174,7 @@ button,input,select{font:inherit;color:inherit}a{color:inherit}[hidden]{display:
 /* player faces: always cropped to fill their circle like the player card's photo; the selector outranks the
    logo rules in tables and event lists (.dt img, .ev img), which use contain for crests */
 .det img.hs,.ev img.hs,.dt img.hs,img.hs{width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:50% 0;background:rgba(255,255,255,.14);margin-right:8px;vertical-align:middle;flex:none}
+
+/* clinched places in locked World Cup games (as the World Cup edition did) */
+.lo.q{display:grid;place-items:center;font-size:clamp(28px,5vw,46px);font-weight:800;color:rgba(255,255,255,.5);filter:none}
+.bt.clin{opacity:.82}

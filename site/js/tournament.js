@@ -42,7 +42,9 @@ export function renderGroups(root, evs, done) {
 
 const ORDER = ['r32', 'r16', 'qf', 'sf', 'final'];
 const rnd = e => { const n = e.note || ''; return /round of 32/i.test(n) ? 'r32' : /round of 16/i.test(n) ? 'r16' : /quarter/i.test(n) ? 'qf' : /semi/i.test(n) ? 'sf' : /3rd|third/i.test(n) ? 'third' : /final/i.test(n) ? 'final' : null; };
-export function renderBracket(root, evs, done) {
+export async function renderBracket(root, evs, done) {
+  // as in the World Cup edition, a team shows in its place once it has clinched it, even if the slider hasn't reached the game
+  const clin = evs[0]?.lg === 'wc' ? (await import('./wc-clinch.js')).clinchedSides(evs, id => team('wc', id).n, isRevealed) : null;
   const ko = evs.filter(rnd), of = r => ko.filter(e => rnd(e) === r), final = of('final')[0];
   if (!final) return;
   const prev = (m, id) => { const r = ORDER[ORDER.indexOf(rnd(m)) - 1]; return r ? of(r).find(x => x.a === id || x.h === id) : null; };
@@ -73,7 +75,7 @@ export function renderBracket(root, evs, done) {
     const e = p.m, lg = e.lg, hide = isLocked(e);
     const res = isRevealed(e) && Number.isFinite(e.sc?.[0]) ? { h: e.sc[1], a: e.sc[0], ph: e.so?.[1], pa: e.so?.[0] } : null;
     const win = res && (res.h !== res.a ? (res.h > res.a ? 'h' : 'a') : res.ph != null && res.ph !== res.pa ? (res.ph > res.pa ? 'h' : 'a') : null);
-    const line = (id, side) => `<span class="bt${win ? (win === side ? ' win' : ' lose') : ''}">${hide ? '<i></i>?' : `${flag(lg, id)}${esc(team(lg, id).s)}`}${res ? `<b>${res[side]}${e.so ? ` <small>(${side === 'h' ? res.ph : res.pa})</small>` : ''}</b>` : ''}</span>`;
+    const line = (id, side) => { const known = !hide || !!clin?.get(e.id)?.has(id); return `<span class="bt${win ? (win === side ? ' win' : ' lose') : ''}${hide && known ? ' clin' : ''}"${hide && known ? ` title="${esc(t('clinched'))}"` : ''}>${!known ? '<i></i>?' : `${flag(lg, id)}${esc(team(lg, id).s)}`}${res ? `<b>${res[side]}${e.so ? ` <small>(${side === 'h' ? res.ph : res.pa})</small>` : ''}</b>` : ''}</span>`; };
     const btn = h('button', { class: 'bm' + (p.third ? ' third' : ''), style: `left:${p.col * (BW + GAP)}px;top:${p.y + TOP}px;width:${BW}px;height:${BH}px`, title: roundOf(e.note) }, line(e.h, 'h') + line(e.a, 'a'));
     btn.addEventListener('click', () => openGame(e, list, done));
     b.append(btn);

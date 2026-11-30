@@ -1,4 +1,4 @@
-import { S, save, isLocked, showsEvent, modeOf } from './store.js';
+import { S, save, isLocked, showsEvent, modeOf, isRevealed } from './store.js';
 import { D, day, team, logo, pairColours, css, logoFor } from './data.js';
 import { t, fmtDay, relDay, lang, locale, roundOf } from './i18n.js';
 import { status } from './pick.js';
@@ -17,8 +17,11 @@ const passes = e => showsEvent(e) && leagueOn(e.lg) && (!F.team || e.a === F.tea
 const lgName = lg => D.index.leagues[lg].s[lang()] || D.index.leagues[lg].s.en;
 export const refresh = () => { renderFilters(); renderFeed(); };
 
+// World Cup knockout places already clinched from the revealed results (see wc-clinch.js), for the locked cards
+let CLINCH = null;
 export async function renderFeed() {
   const root = document.getElementById('feed');
+  CLINCH = null;
   let extra = null;
   // a tournament (the World Cup) can also be seen as group tables or as its bracket
   if (F.lg && D.index.leagues[F.lg]?.arch) {
@@ -29,9 +32,10 @@ export async function renderFeed() {
     if (F.view !== 'matches') {
       const evs = await tournamentEvents(F.lg);
       root.innerHTML = ''; root.setAttribute('aria-busy', 'false'); root.append(bar);
-      (F.view === 'groups' ? renderGroups : renderBracket)(root, evs, renderFeed);
+      await (F.view === 'groups' ? renderGroups : renderBracket)(root, evs, renderFeed);
       return;
     }
+    if (F.lg === 'wc') CLINCH = (await import('./wc-clinch.js')).clinchedSides(await tournamentEvents('wc'), id => team('wc', id).n, isRevealed);
     extra = bar;
   }
   const days = D.index.days.filter(d => Object.keys(d.n).some(leagueOn));
@@ -84,10 +88,16 @@ function card(e, list) {
   const soc = D.index.leagues[e.lg].sp === 'soccer'; // soccer reads home team first, on the left
   const [L, R, cl, cr] = soc ? [H, A, ch, ca] : [A, H, ca, ch];
   const lockName = D.index.leagues[e.lg].tour && e.note ? roundOf(e.note) : t('locked_title');
-  const label = solo ? f1Label(e) : locked ? `${lgName(e.lg)} · ${lockName}` : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
-  const b = h('button', { class: `card ${st}${locked ? ' locked' : ''}${solo ? ' solo' : ''}`, style: solo ? '' : `--ca:${css(cl)};--ch:${css(cr)}`, title: label, 'aria-label': `${label}. ${t('st_' + st)}` });
+  // a locked World Cup game whose places are partly or fully clinched shows those teams, in their own first colour
+  // (the matchup's colour choice would depend on the hidden opponent), and a question mark for the rest
+  const clin = locked && !solo ? CLINCH?.get(e.id) : null, part = !!clin?.size;
+  const [Lid, Rid] = soc ? [e.h, e.a] : [e.a, e.h], own = T => T.p?.[0] || T.c || '8a93a3', NEU = '2a2f38';
+  const [pl, pr] = part ? [clin.has(Lid) ? own(L) : NEU, clin.has(Rid) ? own(R) : NEU] : [];
+  const label = solo ? f1Label(e) : part ? `${clin.has(Lid) ? L.n : '?'} ${t('vs')} ${clin.has(Rid) ? R.n : '?'} · ${lockName}` : locked ? `${lgName(e.lg)} · ${lockName}` : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
+  const b = h('button', { class: `card ${st}${locked && !part ? ' locked' : ''}${solo ? ' solo' : ''}`, style: solo ? '' : part ? `--ca:${css(pl)};--ch:${css(pr)}` : `--ca:${css(cl)};--ch:${css(cr)}`, title: label, 'aria-label': `${label}. ${t('st_' + st)}` });
   const lg = logo(D.index.leagues[e.lg].logo, 200);
   let x = solo ? `<span class="half a"></span><span class="half h"${flag(e)}></span><img class="lo a" src="${lg}" alt=""><span class="gp"><b>${esc(e.gp)}</b><small>${esc(t('f1_' + e.kind))}</small></span>`
+    : part ? `<span class="half a"></span><span class="half h"></span>${clin.has(Lid) ? img('a', logoFor(L, pl)) : '<span class="lo a q">?</span>'}${clin.has(Rid) ? img('h', logoFor(R, pr)) : '<span class="lo h q">?</span>'}`
     : locked ? `<img class="lgmark" src="${lg}" alt=""><span class="locknote">${esc(lockName)}</span>`
     : `<span class="half a"></span><span class="half h"></span>${img('a', logoFor(L, cl))}${img('h', logoFor(R, cr))}`;
   if (S.watched[e.id]) x += '<span class="badge w" aria-hidden="true">✓</span>';
