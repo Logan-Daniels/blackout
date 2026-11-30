@@ -135,7 +135,7 @@ for (const s of SOURCES) { const tau = fitTau(Object.values(state.videos).filter
 
 // 4b. details for the game view: fetched once a game is final, and once more after it settles
 state.det ||= {};
-const DETAIL_VERSION = 2; // bump when the detail format changes, to fetch the window's games again
+const DETAIL_VERSION = 3; // bump when the detail format changes, to fetch the window's games again
 if ((state.detv || 1) < DETAIL_VERSION) { state.det = {}; state.detv = DETAIL_VERSION; }
 if (OUT !== PREV && fs.existsSync(path.join(PREV, 'games'))) {
   fs.mkdirSync(path.join(OUT, 'games'), { recursive: true });
@@ -184,7 +184,7 @@ const allDays = new Map(prevIndex.days.map(d => [d.d, d.n]));
 for (const [d, n] of Object.entries(counts)) allDays.set(d, n);
 // 5b. finished tournaments are fixed archives in pipeline/archive/ that join the published data on
 // every run; a live day on the same date gets the archive's games merged in
-const archTeams = {}, archSources = {};
+const archTeams = {}, archSources = {}, archPeople = new Set();
 for (const [lg, L] of Object.entries(LEAGUES)) {
   const dir = L.archive && path.join('pipeline', 'archive', L.archive), meta = dir && readJSON(path.join(dir, 'archive.json'));
   if (!meta) continue;
@@ -198,13 +198,16 @@ for (const [lg, L] of Object.entries(LEAGUES)) {
     }
   }
   archTeams[lg] = meta.teams; Object.assign(archSources, meta.sources);
+  // the archive's player photos and clubs (from the World Cup edition), for player cards
+  if (fs.existsSync(path.join(dir, 'players.json'))) { fs.mkdirSync(path.join(OUT, 'people'), { recursive: true }); fs.copyFileSync(path.join(dir, 'players.json'), path.join(OUT, 'people', lg + '.json')); archPeople.add(lg); }
+  if (fs.existsSync(path.join(dir, 'players.json'))) { fs.mkdirSync(path.join(OUT, 'players'), { recursive: true }); fs.copyFileSync(path.join(dir, 'players.json'), path.join(OUT, 'players', lg + '.json')); }
   for (const d of meta.days) allDays.set(d.d, { ...(allDays.get(d.d) || {}), ...d.n });
 }
 for (const vid of Object.values(state.videos)) {
   if (vid.day < addDays(oldest, -4)) delete vid.snaps;
   if (vid.day < addDays(oldest, -30)) delete vid.views; // YouTube API data is not kept beyond 30 days
 }
-const leagues = Object.fromEntries([...ACTIVE, ...Object.keys(archTeams)].map(k => { const L = LEAGUES[k]; return [k, { sp: L.sport, espn: L.espn, n: L.names, s: L.short, c: L.color, logo: L.logo || `/i/teamlogos/leagues/500/${k}.png`, ...(L.pin ? { pin: 1 } : {}), ...(L.archive ? { arch: 1 } : {}) }]; }));
+const leagues = Object.fromEntries([...ACTIVE, ...Object.keys(archTeams)].map(k => { const L = LEAGUES[k]; return [k, { sp: L.sport, espn: L.espn, n: L.names, s: L.short, c: L.color, logo: L.logo || `/i/teamlogos/leagues/500/${k}.png`, ...(L.pin ? { pin: 1 } : {}), ...(L.archive ? { arch: 1, tour: 1 } : {}), ...(archPeople.has(k) ? { ppl: 1 } : {}) }]; }));
 const sources = Object.fromEntries(Object.entries(archSources).concat(SOURCES.map(s => [s.id, { n: s.name, l: s.lang, p: s.prio, k: s.kind, ...(s.si ? { si: 1 } : {}), av: state.channels[s.handle]?.avatar || null }])));
 const slim = Object.fromEntries(Object.entries(teams).filter(([k]) => ACTIVE.includes(k)).map(([k, ts]) =>
   [k, Object.fromEntries(Object.entries(ts).map(([id, t]) => [id, { n: t.n, s: t.s, a: t.a, c: t.c, c2: t.c2, p: state.pal[`${k}:${id}`]?.p || [t.c || '8a93a3'], lp: state.pal[`${k}:${id}`]?.lp, l: t.l, ld: t.ld }]))]));

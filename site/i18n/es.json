@@ -171,5 +171,7 @@
   "ts_turnovers": "Pérdidas de balón",
   "ts_sacksYardsLost": "Capturas-yardas perdidas",
   "ts_totalPenaltiesYards": "Castigos",
-  "ts_possessionTime": "Tiempo de posesión"
+  "ts_possessionTime": "Tiempo de posesión",
+  "through": "Mostrar resultados hasta el",
+  "nothing_revealed": "Nada mostrado"
 }

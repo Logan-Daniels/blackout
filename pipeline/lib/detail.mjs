@@ -3,7 +3,8 @@
 // scoring plays and leaders (football), or R/H/E, starting lineups and pitchers (baseball).
 // One small JSON file per game in data/games/, fetched by the page only when it is needed.
 import { LEAGUES } from '../config/leagues.mjs';
-import { getJSON } from './util.mjs';
+import { getJSON, norm } from './util.mjs';
+import { legacyPlayers } from './photos.mjs';
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/';
 const num = x => (x == null || x === '' || x === '--' ? null : Number.isNaN(+x) ? x : +x);
 // "Pavel Zacha Goal (7) Snap Shot, assists: Morgan Geekie (16), Mason Lohrei (8)" -> scorer, assists
@@ -45,7 +46,7 @@ export async function detail(e) {
     // starting XIs with formations (shown before the reveal), then goals, cards, substitutions and team stats
     const rost = [...(s.rosters || [])].sort((a, b) => side(a.team?.id) - side(b.team?.id));
     out.fm = rost.map(r => r.formation || '');
-    out.xi = rost.map(r => (r.roster || []).filter(p => p.starter).map(p => ({ id: p.athlete?.id, n: p.athlete?.displayName || '', j: p.jersey || '', pos: p.position?.abbreviation || '' })));
+    out.xi = rost.map(r => (r.roster || []).filter(p => p.starter).map(p => ({ id: p.athlete?.id, n: p.athlete?.displayName || '', j: p.jersey || '', pos: p.position?.abbreviation || '', ph: legacyPlayers().byName.get(norm(p.athlete?.displayName))?.ph || undefined })));
     const kinds = { goal: 'goal', 'own-goal': 'og', 'red-card': 'red', 'yellow-red-card': 'red', 'yellow-card': 'yel', substitution: 'sub' };
     out.ev = (s.keyEvents || []).map(k => {
       const ty = k.type?.type || '', kind = /penalty/.test(ty) ? (k.scoringPlay ? 'pen' : 'pmiss') : kinds[ty];

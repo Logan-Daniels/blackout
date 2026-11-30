@@ -8,7 +8,7 @@ import { esc } from './util.js';
 import { openCard } from './card.js';
 const cache = new Map();
 let LINES = new Map();
-const pl = (id, name, side, line = []) => { if (!id) return esc(name); LINES.set(String(id), { name, line }); return `<button class="pl" data-p="${esc(id)}" data-s="${side}">${esc(name)}</button>`; };
+const pl = (id, name, side, line = [], ph) => { if (!id) return esc(name); const had = LINES.get(String(id)); LINES.set(String(id), { name, line: line.length ? line : had?.line || [], ph: ph || had?.ph }); return `<button class="pl" data-p="${esc(id)}" data-s="${side}">${esc(name)}</button>`; };
 const load = id => { if (!cache.has(id)) cache.set(id, fetch(`./data/games/${id}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null)); return cache.get(id); };
 const box = (title, html) => `<div class="dbox">${title ? `<h3>${esc(title)}</h3>` : ''}${html}</div>`;
 const sur = n => String(n || '').replace(/^([A-Z]\.\s*)+/, '');
@@ -80,11 +80,12 @@ const POS = { P: [150, 150], C: [150, 228], '1B': [212, 156], '2B': [184, 108], 
 function diamond(list, starter, colour) {
   const at = Object.fromEntries(list.map(x => [x.pos, x]));
   if (!at.P && starter) at.P = { n: starter };
-  let s = `<svg class="diamond" viewBox="0 0 300 252" role="img" aria-label="${esc(t('lineups'))}"><path d="M150 240 L24 114 A178 178 0 0 1 276 114 Z" fill="rgba(56,142,60,.38)"/>
+  let s = `<svg class="diamond" viewBox="0 0 300 252" role="img" aria-label="${esc(t('lineups'))}"><defs><clipPath id="face" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs><path d="M150 240 L24 114 A178 178 0 0 1 276 114 Z" fill="rgba(56,142,60,.38)"/>
     <path d="M150 232 L210 172 L150 112 L90 172 Z" fill="rgba(170,120,70,.45)" stroke="rgba(255,255,255,.55)"/>`;
   for (const [pos, [x, y]] of Object.entries(POS)) {
     const p = at[pos]; if (!p) continue;
-    s += `<circle cx="${x}" cy="${y - 7}" r="10" fill="${colour}" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${y - 3.5}" class="pos">${pos}</text><text x="${x}" y="${y + 15}">${esc(sur(p.n))}</text>`;
+    const face = p.id ? `https://a.espncdn.com/combiner/i?img=/i/headshots/mlb/players/full/${encodeURIComponent(p.id)}.png&w=80&h=58&scale=crop` : '';
+    s += `<circle cx="${x}" cy="${y - 7}" r="${face ? 13 : 10}" fill="${colour}" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${y - 3.5}" class="pos">${pos}</text>${face ? `<image href="${face}" x="${x - 12}" y="${y - 19}" width="24" height="24" clip-path="url(#face)" preserveAspectRatio="xMidYMin slice" onerror="this.remove()"/>` : ''}<text x="${x}" y="${y + 18}">${esc(sur(p.n))}</text>${face ? `<text x="${x + 13}" y="${y - 15}" class="pos tagpos">${pos}</text>` : ''}`;
   }
   if (at.DH) s += `<text x="262" y="226" class="pos">DH</text><text x="262" y="241">${esc(sur(at.DH.n))}</text>`;
   return s + '</svg>';
@@ -131,8 +132,8 @@ function lines(xi, fm) {
   return out;
 }
 function pitch(e, d, ca, ch) {
-  const W = 320, H = 470, dot = (x, y, p, fill, sd) => { pl(p.id, p.n, sd); return `<g class="pp" data-p="${esc(p.id || '')}" data-s="${sd}"><circle cx="${x}" cy="${y}" r="11" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${y + 3.5}" class="pos">${esc(p.j)}</text><text x="${x}" y="${y + 23}">${esc(sur(p.n.split(' ').length > 1 ? p.n.replace(/^\S+\s/, '') : p.n))}</text></g>`; };
-  let s = `<svg class="pitch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('lineups'))}"><rect width="${W}" height="${H}" rx="10" fill="#2f7d3b"/>`;
+  const W = 320, H = 470, dot = (x, y, p, fill, sd) => { pl(p.id, p.n, sd, [], p.ph); return `<g class="pp" data-p="${esc(p.id || '')}" data-s="${sd}"><circle cx="${x}" cy="${y}" r="${p.ph ? 17 : 11}" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${y + 3.5}" class="pos">${esc(p.j)}</text>${p.ph ? `<image href="${esc(p.ph)}" x="${x - 16}" y="${y - 16}" width="32" height="32" clip-path="url(#face)" preserveAspectRatio="xMidYMin slice" onerror="this.nextElementSibling?.remove();this.remove()"/><g><circle cx="${x + 14}" cy="${y + 12}" r="7" fill="${fill}" stroke="#fff" stroke-width="1"/><text x="${x + 14}" y="${y + 14.8}" class="num">${esc(p.j)}</text></g>` : ''}<text x="${x}" y="${y + (p.ph ? 28 : 23)}">${esc(sur(p.n.split(' ').length > 1 ? p.n.replace(/^\S+\s/, '') : p.n))}</text></g>`; };
+  let s = `<svg class="pitch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('lineups'))}"><defs><clipPath id="face" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs><rect width="${W}" height="${H}" rx="10" fill="#2f7d3b"/>`;
   for (let k = 0; k < 10; k++) if (k % 2) s += `<rect y="${k * H / 10}" width="${W}" height="${H / 10}" fill="rgba(255,255,255,.04)"/>`;
   s += `<g fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.5"><rect x="10" y="10" width="${W - 20}" height="${H - 20}"/><line x1="10" y1="${H / 2}" x2="${W - 10}" y2="${H / 2}"/><circle cx="${W / 2}" cy="${H / 2}" r="38"/>
     <rect x="${W / 2 - 80}" y="10" width="160" height="62"/><rect x="${W / 2 - 80}" y="${H - 72}" width="160" height="62"/></g>`;

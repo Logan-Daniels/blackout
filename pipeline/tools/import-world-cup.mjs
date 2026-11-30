@@ -9,7 +9,8 @@ import * as espn from '../lib/espn.mjs';
 import { detail } from '../lib/detail.mjs';
 import { palette, profile } from '../lib/palette.mjs';
 import * as yt from '../lib/youtube.mjs';
-import { addDays, writeJSON } from '../lib/util.mjs';
+import { addDays, writeJSON, norm } from '../lib/util.mjs';
+import { legacyPlayers } from '../lib/photos.mjs';
 
 const OUT = path.resolve('pipeline/archive/wc2026');
 const legacy = JSON.parse(fs.readFileSync('legacy/world-cup-2026/data/data.json', 'utf8'));
@@ -57,11 +58,28 @@ for (const e of events) {
 }
 console.log('videos kept', kept, 'dropped (removed or private)', dropped);
 
+const espnTeams = Object.fromEntries((await espn.teams('wc')).map(t => [t.id, t]));
 // 3. match details for the game view
-let nd = 0;
+// ... with photos, clubs and crests from the World Cup edition: by team and jersey number for the
+// starting XIs, by name for anyone else named in the match's events
+let nd = 0; const people = {}, LP = legacyPlayers();
+const ALIAS = { 'united states': 'usa', 'south korea': 'korea republic', 'ivory coast': "cote d'ivoire", iran: 'ir iran', 'bosnia and herzegovina': 'bosnia-herzegovina', czechia: 'czech republic' };
+const teamKey = n => { const k = norm(n); return [k, norm(ALIAS[k] || ''), k.replace(/ /g, '')]; };
 for (const e of events) {
-  try { writeJSON(path.join(OUT, 'games', e.id + '.json'), await detail(e)); nd++; } catch (err) { console.log('! detail', e.id, err.message); }
+  try {
+    const d = await detail(e), tms = [e.a, e.h];
+    d.xi?.forEach((xi, sd) => xi.forEach(p => {
+      const tn = (espnTeams[tms[sd]] || {}).n || '';
+      const rec = teamKey(tn).map(k => LP.byTeam.get(`${k}#${p.j}`)).find(Boolean) || LP.byName.get(norm(p.n));
+      if (rec?.ph) p.ph = rec.ph;
+      if (p.id && rec) people[p.id] = rec;
+    }));
+    for (const x of d.ev || []) x.pi?.forEach((id, i) => { const rec = LP.byName.get(norm(x.p[i])); if (id && rec && !people[id]) people[id] = rec; });
+    writeJSON(path.join(OUT, 'games', e.id + '.json'), d); nd++;
+  } catch (err) { console.log('! detail', e.id, err.message); }
 }
+writeJSON(path.join(OUT, 'players.json'), people);
+console.log('players with photo or club', Object.keys(people).length, '| with photo', Object.values(people).filter(r => r.ph).length);
 // 4. teams with colour options and logo profiles, as the live build makes them
 const teams = {};
 for (const t of await espn.teams('wc')) teams[t.id] = { n: t.n, s: t.s, a: t.a, c: t.c, c2: t.c2, p: await palette(t), lp: { d: await profile(t.l), k: await profile(t.ld) }, l: t.l, ld: t.ld };

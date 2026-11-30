@@ -1,6 +1,6 @@
-import { S, isLocked, showsEvent, modeOf } from './store.js';
+import { S, save, isLocked, showsEvent, modeOf } from './store.js';
 import { D, day, team, logo, pairColours, css, logoFor } from './data.js';
-import { t, fmtDay, relDay, lang } from './i18n.js';
+import { t, fmtDay, relDay, lang, locale } from './i18n.js';
 import { status } from './pick.js';
 import { openGame } from './player.js';
 import { h, esc, norm } from './util.js';
@@ -23,6 +23,8 @@ export async function renderFeed() {
   // a tournament (the World Cup) can also be seen as group tables or as its bracket
   if (F.lg && D.index.leagues[F.lg]?.arch) {
     const bar = h('div', { class: 'views' });
+    // tournaments get the World Cup edition's day slider: results, stats and matchups through a day
+    if (D.index.leagues[F.lg].tour) bar.append(slider(F.lg));
     for (const v of ['matches', 'groups', 'bracket']) bar.append(h('button', { class: 'opt' + (F.view === v ? ' on' : ''), on: { click: () => { F.view = v; renderFeed(); } } }, esc(t('view_' + v))));
     if (F.view !== 'matches') {
       const evs = await tournamentEvents(F.lg);
@@ -44,6 +46,22 @@ export async function renderFeed() {
   for (const [d, evs] of out.slice(0, want)) root.append(daySection(d, evs));
   if (!out.length) root.append(h('p', { class: 'empty' }, esc(t('empty'))));
   if (out.length > want || i < days.length) root.append(h('button', { class: 'more', on: { click: () => { want += 3; renderFeed(); } } }, esc(t('show_earlier'))));
+}
+
+function slider(lg) {
+  const days = D.index.days.filter(d => d.n[lg]).map(d => d.d).sort(), cur = S.through[lg];
+  const at = cur ? Math.max(0, days.filter(d => d <= cur).length) : 0;
+  const label = i => (i === 0 ? t('nothing_revealed') : new Intl.DateTimeFormat(locale(), { weekday: 'short', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(days[i - 1] + 'T12:00:00Z')));
+  const wrap = h('div', { class: 'thru' }, `<span>${esc(t('through'))}</span>`);
+  const input = h('input', { type: 'range', min: 0, max: days.length, step: 1, value: at, 'aria-label': t('through') });
+  const out = h('b', {}, esc(label(at)));
+  let timer = null;
+  input.addEventListener('input', () => {
+    const i = +input.value; out.textContent = label(i);
+    if (i === 0) delete S.through[lg]; else S.through[lg] = days[i - 1];
+    save(); clearTimeout(timer); timer = setTimeout(renderFeed, 150);
+  });
+  wrap.append(input, out); return wrap;
 }
 
 function daySection(d, evs) {

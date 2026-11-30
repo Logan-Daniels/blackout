@@ -171,5 +171,7 @@
   "ts_turnovers": "Revirements",
   "ts_sacksYardsLost": "Sacs-verges perdues",
   "ts_totalPenaltiesYards": "Pénalités",
-  "ts_possessionTime": "Temps de possession"
+  "ts_possessionTime": "Temps de possession",
+  "through": "Afficher les résultats jusqu’au",
+  "nothing_revealed": "Rien d’affiché"
 }
