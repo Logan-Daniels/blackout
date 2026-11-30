@@ -135,6 +135,8 @@ for (const s of SOURCES) { const tau = fitTau(Object.values(state.videos).filter
 
 // 4b. details for the game view: fetched once a game is final, and once more after it settles
 state.det ||= {};
+const DETAIL_VERSION = 2; // bump when the detail format changes, to fetch the window's games again
+if ((state.detv || 1) < DETAIL_VERSION) { state.det = {}; state.detv = DETAIL_VERSION; }
 if (OUT !== PREV && fs.existsSync(path.join(PREV, 'games'))) {
   fs.mkdirSync(path.join(OUT, 'games'), { recursive: true });
   for (const f of fs.readdirSync(path.join(PREV, 'games'))) fs.copyFileSync(path.join(PREV, 'games', f), path.join(OUT, 'games', f));
@@ -202,7 +204,7 @@ for (const vid of Object.values(state.videos)) {
   if (vid.day < addDays(oldest, -4)) delete vid.snaps;
   if (vid.day < addDays(oldest, -30)) delete vid.views; // YouTube API data is not kept beyond 30 days
 }
-const leagues = Object.fromEntries([...ACTIVE, ...Object.keys(archTeams)].map(k => { const L = LEAGUES[k]; return [k, { sp: L.sport, n: L.names, s: L.short, c: L.color, logo: L.logo || `/i/teamlogos/leagues/500/${k}.png`, ...(L.pin ? { pin: 1 } : {}), ...(L.archive ? { arch: 1 } : {}) }]; }));
+const leagues = Object.fromEntries([...ACTIVE, ...Object.keys(archTeams)].map(k => { const L = LEAGUES[k]; return [k, { sp: L.sport, espn: L.espn, n: L.names, s: L.short, c: L.color, logo: L.logo || `/i/teamlogos/leagues/500/${k}.png`, ...(L.pin ? { pin: 1 } : {}), ...(L.archive ? { arch: 1 } : {}) }]; }));
 const sources = Object.fromEntries(Object.entries(archSources).concat(SOURCES.map(s => [s.id, { n: s.name, l: s.lang, p: s.prio, k: s.kind, ...(s.si ? { si: 1 } : {}), av: state.channels[s.handle]?.avatar || null }])));
 const slim = Object.fromEntries(Object.entries(teams).filter(([k]) => ACTIVE.includes(k)).map(([k, ts]) =>
   [k, Object.fromEntries(Object.entries(ts).map(([id, t]) => [id, { n: t.n, s: t.s, a: t.a, c: t.c, c2: t.c2, p: state.pal[`${k}:${id}`]?.p || [t.c || '8a93a3'], lp: state.pal[`${k}:${id}`]?.lp, l: t.l, ld: t.ld }]))]));
