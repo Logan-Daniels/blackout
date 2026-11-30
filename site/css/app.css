@@ -167,3 +167,7 @@ button,input,select{font:inherit;color:inherit}a{color:inherit}[hidden]{display:
 .thru input{flex:1;max-width:520px;accent-color:var(--fg)}.thru b{color:var(--fg);min-width:170px}
 .pitch .num{font-size:7.5px;font-weight:700;stroke:none;fill:#fff;text-anchor:middle}.diamond .tagpos{font-size:8px}
 .pmeta{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:14px}.pmeta span{display:inline-flex;align-items:center;gap:7px}.pmeta img{width:24px;height:24px;object-fit:contain}
+.hs{width:24px;height:24px;border-radius:50%;object-fit:cover;object-position:top;background:rgba(255,255,255,.12);vertical-align:middle;margin-right:7px}
+.bxh{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:15px}.bxh img{width:24px;height:24px;object-fit:contain}.dbox .dt+.dt{margin-top:10px}
+.field{width:100%;max-width:470px;display:block;margin:6px auto 0}.field text{fill:#fff;font-size:9.5px;text-anchor:middle;paint-order:stroke;stroke:rgba(0,0,0,.55);stroke-width:2.5px}
+.field .pos{font-size:8.5px;font-weight:700;stroke:none}.field .pp{cursor:pointer}.field .tagpos{font-size:7.5px}

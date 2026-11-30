@@ -173,5 +173,17 @@
   "ts_totalPenaltiesYards": "Pénalités",
   "ts_possessionTime": "Temps de possession",
   "through": "Afficher les résultats jusqu’au",
-  "nothing_revealed": "Rien d’affiché"
+  "nothing_revealed": "Rien d’affiché",
+  "offence": "attaque",
+  "defence": "défense",
+  "bx_passing": "Passes",
+  "bx_rushing": "Course",
+  "bx_receiving": "Réception",
+  "bx_defensive": "Défense",
+  "bx_interceptions": "Interceptions",
+  "bx_kicking": "Botteurs",
+  "bx_punting": "Dégagements",
+  "bx_forwards": "Attaquants",
+  "bx_defenses": "Défenseurs",
+  "bx_batting": "Au bâton"
 }

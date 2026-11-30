@@ -173,5 +173,17 @@
   "ts_totalPenaltiesYards": "Castigos",
   "ts_possessionTime": "Tiempo de posesión",
   "through": "Mostrar resultados hasta el",
-  "nothing_revealed": "Nada mostrado"
+  "nothing_revealed": "Nada mostrado",
+  "offence": "ofensiva",
+  "defence": "defensiva",
+  "bx_passing": "Pases",
+  "bx_rushing": "Carrera",
+  "bx_receiving": "Recepción",
+  "bx_defensive": "Defensiva",
+  "bx_interceptions": "Intercepciones",
+  "bx_kicking": "Pateo",
+  "bx_punting": "Despejes",
+  "bx_forwards": "Delanteros",
+  "bx_defenses": "Defensas",
+  "bx_batting": "Bateo"
 }

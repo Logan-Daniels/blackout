@@ -135,7 +135,7 @@ for (const s of SOURCES) { const tau = fitTau(Object.values(state.videos).filter
 
 // 4b. details for the game view: fetched once a game is final, and once more after it settles
 state.det ||= {};
-const DETAIL_VERSION = 3; // bump when the detail format changes, to fetch the window's games again
+const DETAIL_VERSION = 5; // bump when the detail format changes, to fetch the window's games again
 if ((state.detv || 1) < DETAIL_VERSION) { state.det = {}; state.detv = DETAIL_VERSION; }
 if (OUT !== PREV && fs.existsSync(path.join(PREV, 'games'))) {
   fs.mkdirSync(path.join(OUT, 'games'), { recursive: true });

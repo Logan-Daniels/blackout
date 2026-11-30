@@ -143,5 +143,17 @@
   "stats_reveal": "Reveal the result to see this player’s numbers.",
   "stats_later": "Season numbers appear once you’ve revealed every game this team has played since.",
   "through": "Reveal results through",
-  "nothing_revealed": "Nothing revealed"
+  "nothing_revealed": "Nothing revealed",
+  "offence": "offence",
+  "defence": "defence",
+  "bx_passing": "Passing",
+  "bx_rushing": "Rushing",
+  "bx_receiving": "Receiving",
+  "bx_defensive": "Defence",
+  "bx_interceptions": "Interceptions",
+  "bx_kicking": "Kicking",
+  "bx_punting": "Punting",
+  "bx_forwards": "Forwards",
+  "bx_defenses": "Defence",
+  "bx_batting": "Batting"
 }

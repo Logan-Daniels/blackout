@@ -7,8 +7,12 @@ import { finNote } from './pick.js';
 import { esc } from './util.js';
 import { openCard } from './card.js';
 const cache = new Map();
-let LINES = new Map();
-const pl = (id, name, side, line = [], ph) => { if (!id) return esc(name); const had = LINES.get(String(id)); LINES.set(String(id), { name, line: line.length ? line : had?.line || [], ph: ph || had?.ph }); return `<button class="pl" data-p="${esc(id)}" data-s="${side}">${esc(name)}</button>`; };
+let LINES = new Map(), CUR = null;
+const SLUG = { basketball: 'nba', hockey: 'nhl', football: 'nfl', baseball: 'mlb' };
+const faceUrl = (e, id) => { const sp = D.index.leagues[e.lg]?.sp, slug = e.lg === 'wnba' ? 'wnba' : SLUG[sp];
+  return slug && id ? `https://a.espncdn.com/combiner/i?img=/i/headshots/${slug}/players/full/${encodeURIComponent(id)}.png&w=64&h=48&scale=crop` : null; };
+const face = (id, ph) => { const u = ph || (CUR && faceUrl(CUR, id)); return u ? `<img class="hs" src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ''; };
+const pl = (id, name, side, line = [], ph) => { if (!id) return esc(name); const had = LINES.get(String(id)); LINES.set(String(id), { name, line: line.length ? line : had?.line || [], ph: ph || had?.ph }); return `${face(id, ph || had?.ph)}<button class="pl" data-p="${esc(id)}" data-s="${side}">${esc(name)}</button>`; };
 const load = id => { if (!cache.has(id)) cache.set(id, fetch(`./data/games/${id}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null)); return cache.get(id); };
 const box = (title, html) => `<div class="dbox">${title ? `<h3>${esc(title)}</h3>` : ''}${html}</div>`;
 const sur = n => String(n || '').replace(/^([A-Z]\.\s*)+/, '');
@@ -24,7 +28,7 @@ const tr = (cells, cls = '') => `<tr class="${cls}">${cells.map(c => `<td>${c}</
 const tlogo = (e, side, w = 40) => { const T = team(e.lg, side ? e.h : e.a); return `<img src="${logo(T.l, w)}" alt="">`; };
 
 export async function renderDetails(e, revealed, el) {
-  el.dataset.for = e.id; el.innerHTML = ''; LINES = new Map();
+  el.dataset.for = e.id; el.innerHTML = ''; LINES = new Map(); CUR = e;
   const d = await load(e.id);
   if (el.dataset.for !== e.id) return; // the visitor moved to another game while this loaded
   const sp = sportOf(e), parts = [];
@@ -35,7 +39,8 @@ export async function renderDetails(e, revealed, el) {
   } else {
     if (revealed && Number.isFinite(e.sc?.[0])) parts.push(scoreline(e, d));
     if (sp === 'baseball' && d?.lineup?.some(x => x.length)) parts.push(lineups(e, d));
-    if (revealed && d) parts.push(...({ basketball, hockey, football, baseball }[sp]?.(e, d) || []));
+    if (sp === 'football' && d?.st?.some(x => x.length)) parts.push(nflLineup(e, d));
+    if (revealed && d) parts.push(...({ basketball, hockey, football, baseball }[sp]?.(e, d) || []), ...boxes(e, d));
   }
   if (revealed && d?.ts?.length) parts.push(box(t('team_stats'), table(['', team(e.lg, e.a).s, team(e.lg, e.h).s], d.ts.map(([k, label, x, y]) => tr([esc(t('ts_' + k) === 'ts_' + k ? label : t('ts_' + k)), esc(x), esc(y)])))));
   el.innerHTML = parts.length ? `<div class="det">${parts.join('')}</div>` : '';
@@ -162,4 +167,58 @@ export function soccer(e, d, revealed, ca, ch) {
   if (subs.length) out.push(box(t('subs_cards'), subs.map(x => `<div class="ev"><span class="tm">${esc(x.m)}</span>${tlogo(e, x.s)}<span>${ICON[x.k]} ${esc(x.p[0] || '')}${x.k === 'sub' && x.p[1] ? ` <small>${esc(t('for'))} ${esc(x.p[1])}</small>` : ''}</span></div>`).join('')));
   if (d.st?.length) out.push(box(t('match_stats'), table(['', team(e.lg, e.h).s, team(e.lg, e.a).s], d.st.map(([k, a, b]) => tr([esc(t('st_' + k)), k === 'possessionPct' ? `${b}%` : b, k === 'possessionPct' ? `${a}%` : a])))));
   return out;
+}
+
+// a full box score for football, hockey and baseball: each team's groups (passing, rushing, receiving,
+// defence... / forwards and defence / batting), every player with a face and a card
+function boxes(e, d) {
+  if (!d.bx?.some(x => x.length)) return [];
+  return [box(t('box_score'), [0, 1].map(s => { const T = team(e.lg, s ? e.h : e.a);
+    return `<h4 class="bxh">${tlogo(e, s, 44)}${esc(T.n)}</h4>` + (d.bx[s] || []).map(g => table([t('bx_' + g.k) === 'bx_' + g.k ? g.k : t('bx_' + g.k), ...g.l],
+      g.r.map(r => tr([pl(r.id, r.n, s, g.l.map((l, i) => [l, r.v[i]])), ...r.v.map(v => esc(v))])))).join(''); }).join(''))];
+}
+
+// Football starters: each team's offence lined up against the other team's defence at the snap.
+const OFFENCE = /^(QB|RB|FB|HB|WR|TE|C|G|T|OT|OG|LT|LG|RG|RT|OL)$/;
+function nflLineup(e, d) {
+  const [ca, ch] = pairColours(team(e.lg, e.a), team(e.lg, e.h));
+  return box(t('lineups'), `<div class="two">${[0, 1].map(s => field(e, d.st[s] || [], d.st[1 - s] || [], s, s ? ch : ca, s ? ca : ch)).join('')}</div>`);
+}
+function field(e, all, other, s, cOff, cDef) {
+  const off = all.filter(p => OFFENCE.test(p.pos)), def = other.filter(p => !OFFENCE.test(p.pos));
+  const W = 340, H = 256, LOS = 132, pts = [], put = (p, x, y, side, lo) => pts.push({ p, x, y, side, lo });
+  const by = (list, re) => list.filter(p => re.test(p.pos));
+  const spread = (list, x0, x1) => list.map((p, i) => [p, list.length === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (list.length - 1)]);
+  // offensive line: tackles outside, guards inside, centre in the middle; generic "OL" fills what's left
+  const slots = [null, null, null, null, null], T = by(off, /^(T|OT|LT|RT)$/), G = by(off, /^(G|OG|LG|RG)$/), C = by(off, /^C$/);
+  [[T[0], 0], [T[1], 4], [G[0], 1], [G[1], 3], [C[0], 2]].forEach(([p, i]) => { if (p) slots[i] = p; });
+  const rest = [...T.slice(2), ...G.slice(2), ...C.slice(1), ...by(off, /^OL$/)];
+  for (const i of [2, 1, 3, 0, 4]) if (!slots[i] && rest.length) slots[i] = rest.shift();
+  slots.forEach((p, i) => p && put(p, [102, 136, 170, 204, 238][i], LOS + 14, s, i % 2));
+  by(off, /^TE$/).forEach((p, i) => put(p, i ? 70 : 272, LOS + 18, s, 1));
+  by(off, /^WR$/).forEach((p, i) => put(p, [22, 318, 48, 292][i] ?? 170, i < 2 ? LOS + 14 : LOS + 34, s));
+  by(off, /^QB$/).forEach(p => put(p, 170, LOS + 56, s));
+  by(off, /^(RB|HB|FB)$/).forEach((p, i, a) => put(p, a.length > 1 ? (i ? 192 : 148) : 170, LOS + 92, s));
+  // defence: line, linebackers, corners wide, safeties deep; generic "DB" fills corner then safety spots
+  spread(by(def, /^(DE|DT|NT|DL|EDGE)$/), 106, 234).forEach(([p, x], i) => put(p, x, LOS - 16, 1 - s, i % 2));
+  spread(by(def, /^(LB|OLB|ILB|MLB|LILB|RILB|WLB|SLB)$/), 110, 230).forEach(([p, x], i) => put(p, x, LOS - 54, 1 - s, i % 2));
+  const cbs = by(def, /^(CB|LCB|RCB|NB)$/), saf = by(def, /^(S|FS|SS|SAF)$/), dbs = by(def, /^DB$/);
+  while (dbs.length && cbs.length < 2) cbs.push(dbs.shift());
+  saf.push(...dbs);
+  cbs.forEach((p, i) => put(p, [22, 318, 60, 280][i] ?? 170, LOS - 26, 1 - s));
+  spread(saf, 128, 212).forEach(([p, x]) => put(p, x, LOS - 100, 1 - s));
+  const placed = new Set(pts.map(x => x.p)); // anything unexpected goes in a spare row so no starter is lost
+  [...off, ...def].filter(p => !placed.has(p)).forEach((p, i) => put(p, 26 + i * 48, off.includes(p) ? H - 16 : 16, off.includes(p) ? s : 1 - s));
+  let g = `<svg class="field" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('lineups'))}"><defs><clipPath id="face" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>
+    <rect width="${W}" height="${H}" rx="10" fill="#2f7d3b"/>${[1, 2, 3, 4, 5].map(k => `<line x1="0" x2="${W}" y1="${k * H / 6}" y2="${k * H / 6}" stroke="rgba(255,255,255,.18)"/>`).join('')}
+    <line x1="0" x2="${W}" y1="${LOS}" y2="${LOS}" stroke="rgba(255,255,255,.7)" stroke-dasharray="4 3"/>`;
+  for (const { p, x, y, side, lo } of pts) {
+    pl(p.id, p.n, side);
+    const u = faceUrl(e, p.id), fill = '#' + (side === s ? cOff : cDef);
+    g += `<g class="pp" data-p="${esc(p.id)}" data-s="${side}"><circle cx="${x}" cy="${y}" r="12" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${y + 3.5}" class="pos">${esc(p.j)}</text>
+      ${u ? `<image href="${esc(u)}" x="${x - 11}" y="${y - 11}" width="22" height="22" clip-path="url(#face)" preserveAspectRatio="xMidYMin slice" onerror="this.remove()"/>` : ''}
+      <text x="${x}" y="${y + (lo ? (side === s ? 31 : -15) : 21)}">${esc(sur(p.n).slice(0, 11))}</text><text x="${x + 13}" y="${y - 9}" class="pos tagpos">${esc(p.pos)}</text></g>`;
+  }
+  const A = team(e.lg, s ? e.h : e.a), B = team(e.lg, s ? e.a : e.h);
+  return `<div><div class="fmrow"><span>${esc(A.s)} · ${esc(t('offence'))}</span><span>${esc(B.s)} · ${esc(t('defence'))}</span></div>${g}</svg></div>`;
 }
