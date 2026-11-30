@@ -42,7 +42,7 @@ function rows(box) {
     const s = h('select', { class: 'mode ' + m, 'aria-label': lgName(lg) });
     for (const v of ['all', 'some', 'none']) s.append(h('option', { value: v, selected: v === m }, esc(t('m_' + v))));
     s.onchange = () => { S.show[lg] = s.value; if (s.value === 'some') { sel = lg; query = ''; } save(); draw(); };
-    r.append(s, h('button', { class: 'chev', 'aria-label': t('teams'), title: t('teams'), on: { click: () => { sel = lg; query = ''; draw(); } } }, '›'));
+    r.append(s, !Object.keys(D.teams[lg] || {}).length ? h('span') : h('button', { class: 'chev', 'aria-label': t('teams'), title: t('teams'), on: { click: () => { sel = lg; query = ''; draw(); } } }, '›'));
     drag(r.querySelector('.grip'), r);
     box.append(r);
   }
@@ -102,11 +102,11 @@ function spoilers(box) {
   for (const lg of S.order) {
     const L = D.index.leagues[lg], r = h('div', { class: 'srow' });
     r.innerHTML = `<label><img src="${logo(L.logo, 44)}" alt="">${esc(lgName(lg))}</label>`;
-    const sw = h('label', { class: 'switch' }, `<input type="checkbox"${S.scores[lg] ? ' checked' : ''}><span>${esc(t('always_scores'))}</span>`);
+    const sw = h('label', { class: 'switch' }, `<input type="checkbox"${S.scores[lg] ? ' checked' : ''}><span>${esc(t('results_auto'))}</span>`);
     sw.querySelector('input').onchange = ev => { if (ev.target.checked) S.scores[lg] = true; else delete S.scores[lg]; save(); };
     r.append(sw); box.append(r);
   }
   const p = h('p');
-  p.append(h('button', { class: 'opt', on: { click: () => { if (confirm(t('reset_confirm'))) { S.revealed = {}; S.unlocked = {}; S.caught = {}; save(); } } } }, esc(t('reset_reveals'))));
+  p.append(h('button', { class: 'opt', on: { click: () => { if (confirm(t('reset_confirm'))) { S.revealed = {}; S.unlocked = {}; save(); } } } }, esc(t('reset_reveals'))));
   box.append(p);
 }

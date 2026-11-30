@@ -1,10 +1,11 @@
 // The game view: plays the best highlight for the visitor's country and language through the
 // YouTube player, falls back to the next source if one refuses to play, and covers YouTube's
 // pause and end screens, whose suggested videos can show other results.
-import { S, save, isRevealed, isLocked, hideDay } from './store.js';
+import { S, save, isRevealed, isLocked } from './store.js';
+import { renderDetails } from './details.js';
 import { D, team, logo, tint } from './data.js';
 import { t, fmtDay, lang } from './i18n.js';
-import { options, finNote } from './pick.js';
+import { options } from './pick.js';
 import { h, esc } from './util.js';
 
 let ytReady = null, player = null, list = [], i = 0, cur = null, opts = [], oi = 0, onClose = null;
@@ -31,15 +32,17 @@ const destroy = () => { if (player) { try { player.destroy(); } catch { /* alrea
 
 function show(e) {
   destroy(); cur = e;
-  const m = M(), A = team(e.lg, e.a), H = team(e.lg, e.h), locked = isLocked(e);
+  const solo = !e.a, m = M(), locked = isLocked(e);
+  const A = solo ? { c: '1b1d24', n: '', l: null } : team(e.lg, e.a), H = solo ? { c: 'e10600', n: '', l: null } : team(e.lg, e.h);
+  const title = solo ? `${e.gp} · ${t('f1_' + e.kind)}` : locked ? t('locked_title') : `${A.n} @ ${H.n}`;
   m.hidden = false; document.body.style.overflow = 'hidden';
   m.style.setProperty('--ca', tint(A)); m.style.setProperty('--ch', tint(H));
   const sub = [lgName(e.lg), fmtDay(e.day), locked ? '' : e.note, [e.ven, e.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
-  m.innerHTML = `<div class="mbg"><div class="h1">${locked ? '' : `<img src="${logo(A.l, 500)}" alt="">`}</div><div class="h2">${locked ? '' : `<img src="${logo(H.l, 500)}" alt="">`}</div></div>
+  m.innerHTML = `<div class="mbg"><div class="h1">${locked || solo ? '' : `<img src="${logo(A.l, 500)}" alt="">`}</div><div class="h2">${locked || solo ? '' : `<img src="${logo(H.l, 500)}" alt="">`}</div></div>
     <button class="mclose" aria-label="${esc(t('close'))}">✕</button>
     ${i > 0 ? `<button class="mnav p" aria-label="${esc(t('prev'))}">‹</button>` : ''}${i < list.length - 1 ? `<button class="mnav n" aria-label="${esc(t('next'))}">›</button>` : ''}
-    <div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(locked ? t('locked_title') : `${A.n} @ ${H.n}`)}">
-      <div class="mhead"><img src="${logo(D.index.leagues[e.lg].logo, 88)}" alt=""><div><h1>${esc(locked ? t('locked_title') : `${A.n} @ ${H.n}`)}</h1><div class="sub">${esc(sub)}</div></div></div>
+    <div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="mhead"><img src="${logo(D.index.leagues[e.lg].logo, 88)}" alt=""><div><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div></div>
       <div class="player" id="pl"></div>
       <div class="mrow"><div class="srcs" id="srcs"></div>${locked ? '' : `<label class="switch"><input type="checkbox" id="rv"><span>${esc(t('reveal_result'))}</span></label>`}</div>
       <div id="res"></div>
@@ -51,7 +54,7 @@ function show(e) {
   if (locked) return lockedView(e);
   const rv = m.querySelector('#rv');
   rv.checked = isRevealed(e); rv.disabled = !!S.scores[e.lg];
-  rv.onchange = () => { if (rv.checked) S.revealed[e.id] = 1; else hideDay([e]); save(); result(e); sources(e, true); };
+  rv.onchange = () => { if (rv.checked) S.revealed[e.id] = 1; else delete S.revealed[e.id]; save(); result(e); sources(e, true); };
   S.watched[e.id] = 1; save();
   result(e); sources(e);
   play(0);
@@ -63,13 +66,7 @@ function lockedView(e) {
   box.querySelector('#unlock').onclick = () => { S.unlocked[e.id] = 1; save(); show(e); };
 }
 
-function result(e) {
-  const r = document.getElementById('res');
-  if (!isRevealed(e) || !Number.isFinite(e.sc[0])) { r.innerHTML = ''; return; }
-  const A = team(e.lg, e.a), H = team(e.lg, e.h), [p, q] = e.sc, note = finNote(e);
-  r.innerHTML = `<div class="result"><div class="line${p < q ? ' lose' : ''}"><img src="${logo(A.l, 68)}" alt="">${esc(A.s)} ${p}</div>
-    <div class="line${q < p ? ' lose' : ''}"><img src="${logo(H.l, 68)}" alt="">${esc(H.s)} ${q}</div><div class="note">${esc([t('final'), note].filter(Boolean).join(' · '))}</div></div>`;
-}
+const result = e => renderDetails(e, isRevealed(e), document.getElementById('res'));
 
 // source buttons; keep the current video when only the list changes (an extended cut appearing)
 function sources(e, keep) {
@@ -92,7 +89,7 @@ async function play(k) {
   const box = document.getElementById('pl'); box.innerHTML = '';
   const o = opts[k];
   if (!o) return note(box, cur.hl.length ? 'none' : 'pending');
-  if (!o.e) return note(box, 'link', o);
+  if (!o.e) return note(box, D.index.sources[o.s]?.si ? 'linksp' : 'link', o);
   const holder = h('div'); box.append(holder);
   if (D.index.sources[o.s]?.si) box.append(h('div', { class: 'mask' }));
   try { await loadYT(); } catch { box.dataset.err = "api"; return note(box, "cant", o); }

@@ -1,7 +1,7 @@
-import { S, save, isRevealed, isLocked, showsEvent, modeOf, hideDay } from './store.js';
+import { S, isLocked, showsEvent, modeOf } from './store.js';
 import { D, day, team, logo, tint } from './data.js';
 import { t, fmtDay, relDay, lang } from './i18n.js';
-import { status, finNote } from './pick.js';
+import { status } from './pick.js';
 import { openGame } from './player.js';
 import { h, esc, norm } from './util.js';
 
@@ -34,42 +34,25 @@ function daySection(d, evs) {
   const sec = h('section', { class: 'day' });
   const rel = relDay(d);
   const head = h('div', { class: 'dayhead' }, `<h2>${esc(fmtDay(d))}</h2>${rel ? `<span class="rel">${esc(rel)}</span>` : ''}`);
-  const acts = h('div', { class: 'acts' });
-  const hideable = evs.filter(e => !S.scores[e.lg]);
-  if (hideable.length) {
-    const shown = hideable.every(isRevealed);
-    acts.append(h('button', { class: 'linkbtn', on: { click: () => {
-      if (shown) hideDay(hideable); else hideable.forEach(e => { S.revealed[e.id] = 1; });
-      save(); renderFeed();
-    } } }, esc(t(shown ? 'hide_day' : 'reveal_day'))));
-    acts.append(h('button', { class: 'linkbtn', title: t('caught_up_hint'), on: { click: () => {
-      for (const e of hideable) if (!S.caught[e.lg] || S.caught[e.lg] < d) S.caught[e.lg] = d;
-      save(); renderFeed();
-    } } }, esc(t('caught_up'))));
-  }
-  head.append(acts);
   const grid = h('div', { class: 'grid' });
   for (const e of evs) grid.append(card(e, evs));
   sec.append(head, grid);
   return sec;
 }
 
+const f1Label = e => `${e.gp} · ${t('f1_' + e.kind)}`;
 function card(e, list) {
-  const A = team(e.lg, e.a), H = team(e.lg, e.h), st = status(e), locked = isLocked(e);
-  const label = locked ? `${lgName(e.lg)} · ${t('locked_title')}` : `${A.n} @ ${H.n}`;
-  const b = h('button', { class: `card ${st}${locked ? ' locked' : ''}`, style: `--ca:${tint(A)};--ch:${tint(H)}`, title: label, 'aria-label': `${label}. ${t('st_' + st)}` });
-  if (locked) {
-    b.innerHTML = `<img class="lgmark" src="${logo(D.index.leagues[e.lg].logo, 200)}" alt=""><span class="locknote">${esc(t('locked_title'))}</span>`;
-  } else {
-    let x = `<span class="half a"></span><span class="half h"></span><img class="lo a" src="${logo(A.l)}" alt="" loading="lazy"><img class="lo h" src="${logo(H.l)}" alt="" loading="lazy">`;
-    if (isRevealed(e) && Number.isFinite(e.sc[0])) {
-      const [p, q] = e.sc, note = finNote(e);
-      x += `<span class="sc a${p < q ? ' lose' : ''}">${p}</span><span class="sc h${q < p ? ' lose' : ''}">${q}</span>${note ? `<span class="fin">${esc(note)}</span>` : ''}`;
-    }
-    if (S.watched[e.id]) x += '<span class="badge w" aria-hidden="true">✓</span>';
-    if (st !== 'play') x += `<span class="badge s" aria-hidden="true">${{ link: '↗', none: '⊘', pending: '…' }[st]}</span>`;
-    b.innerHTML = x;
-  }
+  const st = status(e), locked = isLocked(e), solo = !e.a;
+  const A = solo ? null : team(e.lg, e.a), H = solo ? null : team(e.lg, e.h);
+  const label = solo ? f1Label(e) : locked ? `${lgName(e.lg)} · ${t('locked_title')}` : `${A.n} @ ${H.n}`;
+  const b = h('button', { class: `card ${st}${locked ? ' locked' : ''}${solo ? ' solo' : ''}`, style: solo ? '' : `--ca:${tint(A)};--ch:${tint(H)}`, title: label, 'aria-label': `${label}. ${t('st_' + st)}` });
+  const lg = logo(D.index.leagues[e.lg].logo, 200);
+  let x = solo ? `<img class="lgmark" src="${lg}" alt=""><span class="locknote">${esc(f1Label(e))}</span>`
+    : locked ? `<img class="lgmark" src="${lg}" alt=""><span class="locknote">${esc(t('locked_title'))}</span>`
+    : `<span class="half a"></span><span class="half h"></span><img class="lo a" src="${logo(A.l)}" alt="" loading="lazy"><img class="lo h" src="${logo(H.l)}" alt="" loading="lazy">`;
+  if (S.watched[e.id]) x += '<span class="badge w" aria-hidden="true">✓</span>';
+  if (st !== 'play') x += `<span class="badge s" aria-hidden="true">${{ link: '↗', none: '⊘', pending: '…' }[st]}</span>`;
+  b.innerHTML = x;
   b.addEventListener('click', () => openGame(e, list, renderFeed));
   return b;
 }
@@ -99,7 +82,7 @@ function teamSearch(lgs) {
   const draw = () => {
     close(); const q = norm(input.value.trim()); if (!q) return;
     hits = [];
-    for (const lg of lgs) for (const [id, T] of Object.entries(D.teams[lg] || {})) if (norm(T.n).includes(q) || norm(T.a) === q) hits.push({ lg, id, T });
+    for (const lg of lgs) for (const [id, T] of Object.entries(D.teams[lg] || {})) // leagues without teams (F1) have none if (norm(T.n).includes(q) || norm(T.a) === q) hits.push({ lg, id, T });
     hits = hits.slice(0, 12); hi = 0; if (!hits.length) return;
     const r = input.getBoundingClientRect();
     drop = h('div', { class: 'drop', style: `top:${r.bottom + 6}px;left:${Math.min(r.left, innerWidth - 260)}px` });

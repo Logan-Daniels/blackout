@@ -9,6 +9,8 @@ import { LEAGUES, ACTIVE } from './config/leagues.mjs';
 import { SOURCES } from './config/sources.mjs';
 import * as yt from './lib/youtube.mjs';
 import * as espn from './lib/espn.mjs';
+import * as f1 from './lib/f1.mjs';
+import { detail } from './lib/detail.mjs';
 import { aliasIndex, findTeams, titleDate, pickEvent } from './lib/match.mjs';
 import { fitTau, estimate24, DEFAULT_TAU } from './lib/rank.mjs';
 import { readJSON, writeJSON, dateInTZ, addDays, hoursBetween } from './lib/util.mjs';
@@ -22,16 +24,17 @@ const SPAN = fresh ? +arg('backfill', 7) : +arg('days', 3);
 const prevIndex = readJSON(path.join(PREV, 'index.json')) || { days: [] };
 const log = (...a) => console.log(...a);
 const t0 = Date.now();
+const ESPN = ACTIVE.filter(l => LEAGUES[l].espn); // leagues whose schedules and teams come from ESPN
 
 // 1. teams, refreshed daily
 const teams = readJSON(path.join(PREV, 'teams.json')) || {};
-if (!state.teamsAt || hoursBetween(state.teamsAt, nowIso) > 24 || ACTIVE.some(l => !teams[l])) {
-  for (const lg of ACTIVE) {
+if (!state.teamsAt || hoursBetween(state.teamsAt, nowIso) > 24 || ESPN.some(l => !teams[l])) {
+  for (const lg of ESPN) {
     try { teams[lg] = Object.fromEntries((await espn.teams(lg)).map(t => [t.id, t])); } catch (e) { log('! teams', lg, e.message); }
   }
   state.teamsAt = nowIso;
 }
-const idx = Object.fromEntries(ACTIVE.map(lg => [lg, aliasIndex(Object.values(teams[lg] || {}), LEAGUES[lg].aliases)]));
+const idx = Object.fromEntries(ESPN.map(lg => [lg, aliasIndex(Object.values(teams[lg] || {}), LEAGUES[lg].aliases)]));
 
 // 2. final games for the window, starting from the previous files so a failed fetch loses nothing
 const days = {}, byLeague = {};
@@ -44,11 +47,15 @@ for (const day of windowDays) {
   days[day] = {};
   for (const e of readJSON(path.join(PREV, 'days', day + '.json'))?.events || []) { const { hl, rk, ...ev } = e; ev.day = day; days[day][ev.id] = ev; }
 }
-for (const lg of ACTIVE) {
+for (const lg of ESPN) {
   for (const day of windowDays) {
     try { for (const e of await espn.scoreboard(lg, day)) if (e.done) days[day][e.id] = e; }
     catch (err) { log('! scoreboard', lg, day, err.message); }
   }
+}
+if (ACTIVE.includes('f1')) {
+  try { for (const e of await f1.sessions(NOW.getUTCFullYear())) if (e.done && windowDays.has(e.day)) days[e.day][e.id] = e; }
+  catch (err) { log('! f1 calendar', err.message); }
 }
 for (const day of windowDays) for (const e of Object.values(days[day])) (byLeague[e.lg] ||= []).push(e);
 
@@ -68,7 +75,7 @@ for (const [handle, srcs] of Object.entries(byHandle)) {
     for (const v of await yt.details(cand.map(c => c.id))) {
       const title = v.snippet.title, src = srcFor(srcs, title);
       const lg = src.league ? src.league(title) : src.leagues[0];
-      if (!ACTIVE.includes(lg) || !teams[lg]) continue;
+      if (!ACTIVE.includes(lg) || (LEAGUES[lg].espn && !teams[lg])) continue;
       const base = { s: src.id, lg, pub: v.snippet.publishedAt, dur: yt.secs(v.contentDetails.duration), emb: v.status.embeddable ? 1 : 0,
         ...yt.regions(v), l: src.lang, ok: yt.playable(v), views: +v.statistics?.viewCount || 0, title };
       if (src.kind === 'nightly') {
@@ -80,7 +87,7 @@ for (const [handle, srcs] of Object.entries(byHandle)) {
         if (Object.keys(map).length) { state.videos[v.id] = { ...base, day: date, ch: map }; found[src.id] = (found[src.id] || 0) + 1; }
         continue;
       }
-      const ev = pickEvent(byLeague[lg] || [], findTeams(title, idx[lg]), titleDate(title, src.date), base.pub);
+      const ev = lg === 'f1' ? f1.match(title, base.pub, byLeague.f1 || []) : pickEvent(byLeague[lg] || [], findTeams(title, idx[lg]), titleDate(title, src.date), base.pub);
       if (!ev) continue;
       state.videos[v.id] = { ...base, ev: ev.id, day: ev.day, ext: src.ext && src.ext.test(title) ? 1 : 0 };
       found[src.id] = (found[src.id] || 0) + 1;
@@ -101,6 +108,22 @@ for (const d of await yt.details(recent, 'status,contentDetails,statistics').cat
 }
 for (const id of recent) if (!seenNow.has(id)) state.videos[id].ok = false; // deleted or made private
 for (const s of SOURCES) { const tau = fitTau(Object.values(state.videos).filter(v => v.s === s.id)); if (tau) state.curve[s.id] = tau; }
+
+// 4b. details for the game view: fetched once a game is final, and once more after it settles
+state.det ||= {};
+if (OUT !== PREV && fs.existsSync(path.join(PREV, 'games'))) {
+  fs.mkdirSync(path.join(OUT, 'games'), { recursive: true });
+  for (const f of fs.readdirSync(path.join(PREV, 'games'))) fs.copyFileSync(path.join(PREV, 'games', f), path.join(OUT, 'games', f));
+}
+let nDet = 0;
+for (const day of windowDays) for (const e of Object.values(days[day])) {
+  const had = state.det[e.id], settled = hoursBetween(e.t, nowIso) > 8;
+  if (had && (!settled || hoursBetween(e.t, had) > 8)) continue;
+  try {
+    const d = e.lg === 'f1' ? await f1.detail(e) : await detail(e);
+    if (d) { writeJSON(path.join(OUT, 'games', e.id + '.json'), d); state.det[e.id] = nowIso; nDet++; }
+  } catch (err) { log('! detail', e.id, err.message); }
+}
 
 // 5. write day files, teams, index and state
 const prio = Object.fromEntries(SOURCES.map(s => [s.id, s.prio]));
@@ -145,4 +168,4 @@ writeJSON(path.join(OUT, 'teams.json'), slim);
 writeJSON(path.join(OUT, 'index.json'), { v: 1, generated: nowIso, leagues, sources,
   days: [...allDays].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, n]) => ({ d, n })) });
 writeJSON(path.join(OUT, 'state.json'), state);
-log(`built ${Object.keys(counts).length} days, ${Object.values(counts).reduce((a, n) => a + Object.values(n).reduce((x, y) => x + y, 0), 0)} games; new videos ${JSON.stringify(found)}; YouTube units ${yt.usage.units}; ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+log(`built ${Object.keys(counts).length} days, ${Object.values(counts).reduce((a, n) => a + Object.values(n).reduce((x, y) => x + y, 0), 0)} games; new videos ${JSON.stringify(found)}; details ${nDet}; YouTube units ${yt.usage.units}; ${((Date.now() - t0) / 1000).toFixed(1)}s`);

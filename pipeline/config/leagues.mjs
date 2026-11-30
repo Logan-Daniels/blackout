@@ -26,6 +26,10 @@ export const LEAGUES = {
     short: { en: 'MLB', fr: 'MLB', es: 'MLB' },
     aliases: { ARI: ['D-backs', 'Dbacks'], TOR: ['Jays'], ATH: ["A's"] },
   },
+  f1: {
+    sport: 'motorsport', espn: null, tz: 'UTC', color: '#e10600', active: true,
+    names: { en: 'Formula 1', fr: 'Formule 1', es: 'Fórmula 1' }, short: { en: 'F1', fr: 'F1', es: 'F1' }, aliases: {},
+  },
   // Next in line (phase 1b): data and channels exist, highlight sources still to confirm.
   wnba: { sport: 'basketball', espn: 'basketball/wnba', tz: 'America/New_York', color: '#ff6f00', active: false,
     names: { en: "Women's National Basketball Association", fr: 'WNBA', es: 'WNBA' }, short: { en: 'WNBA', fr: 'WNBA', es: 'WNBA' }, aliases: {} },

@@ -27,4 +27,12 @@ export const SOURCES = [
     include: /Game Highlights/i, date: 'mdy' },
   { id: 'espndeportes', handle: 'espndeportes', name: 'ESPN Deportes', lang: 'es', leagues: ['nba', 'nfl', 'mlb'], kind: 'game', prio: 4, si: 1,
     include: /\| (NBA|NFL|MLB) \| Highlights$/i, league: lgFrom([[/\| NBA \|/i, 'nba'], [/\| NFL \|/i, 'nfl'], [/\| MLB \|/i, 'mlb']]) },
+  // F1: the official channel and Sky Sports F1 block playback on other sites (tested from the UK);
+  // TSN's race highlights are Canada-only, so they could not be tested from here.
+  { id: 'f1', handle: 'Formula1', name: 'Formula 1', lang: 'en', leagues: ['f1'], kind: 'game', prio: 1, embed: false,
+    include: /Highlights \| \d{4} .+ Grand Prix$/i, exclude: /FP[123]|Practice/i },
+  { id: 'skyf1', handle: 'SkySportsF1', name: 'Sky Sports F1', lang: 'en', leagues: ['f1'], kind: 'game', prio: 2, embed: false,
+    include: /Grand Prix .*Highlights/i, exclude: /Practice|FP[123]/i },
+  { id: 'tsnf1', handle: 'tsn_sports', name: 'TSN', lang: 'en', leagues: ['f1'], kind: 'game', prio: 2,
+    include: /^Formula 1: .+ \| FULL HIGHLIGHTS$/i },
 ];
