@@ -171,3 +171,6 @@ button,input,select{font:inherit;color:inherit}a{color:inherit}[hidden]{display:
 .bxh{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:15px}.bxh img{width:24px;height:24px;object-fit:contain}.dbox .dt+.dt{margin-top:10px}
 .field{width:100%;max-width:470px;display:block;margin:6px auto 0}.field text{fill:#fff;font-size:9.5px;text-anchor:middle;paint-order:stroke;stroke:rgba(0,0,0,.55);stroke-width:2.5px}
 .field .pos{font-size:8.5px;font-weight:700;stroke:none}.field .pp{cursor:pointer}.field .tagpos{font-size:7.5px}
+/* player faces: always cropped to fill their circle like the player card's photo; the selector outranks the
+   logo rules in tables and event lists (.dt img, .ev img), which use contain for crests */
+.det img.hs,.ev img.hs,.dt img.hs,img.hs{width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:50% 0;background:rgba(255,255,255,.14);margin-right:8px;vertical-align:middle;flex:none}

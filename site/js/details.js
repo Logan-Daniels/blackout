@@ -10,7 +10,7 @@ const cache = new Map();
 let LINES = new Map(), CUR = null;
 const SLUG = { basketball: 'nba', hockey: 'nhl', football: 'nfl', baseball: 'mlb' };
 const faceUrl = (e, id) => { const sp = D.index.leagues[e.lg]?.sp, slug = e.lg === 'wnba' ? 'wnba' : SLUG[sp];
-  return slug && id ? `https://a.espncdn.com/combiner/i?img=/i/headshots/${slug}/players/full/${encodeURIComponent(id)}.png&w=64&h=48&scale=crop` : null; };
+  return slug && id ? `https://a.espncdn.com/combiner/i?img=/i/headshots/${slug}/players/full/${encodeURIComponent(id)}.png&w=120&h=88&scale=crop` : null; };
 const face = (id, ph) => { const u = ph || (CUR && faceUrl(CUR, id)); return u ? `<img class="hs" src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ''; };
 const pl = (id, name, side, line = [], ph) => { if (!id) return esc(name); const had = LINES.get(String(id)); LINES.set(String(id), { name, line: line.length ? line : had?.line || [], ph: ph || had?.ph }); return `${face(id, ph || had?.ph)}<button class="pl" data-p="${esc(id)}" data-s="${side}">${esc(name)}</button>`; };
 const load = id => { if (!cache.has(id)) cache.set(id, fetch(`./data/games/${id}.json`).then(r => (r.ok ? r.json() : null)).catch(() => null)); return cache.get(id); };
