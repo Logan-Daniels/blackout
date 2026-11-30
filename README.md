@@ -17,7 +17,7 @@ The front end in `site/` is plain HTML, CSS and JavaScript modules with no frame
 ```bash
 cd /Users/logandaniels/Documents/GitHub/blackout
 node pipeline/build.mjs --out site/data
-python3 -m http.server 8765 --directory site
+python3 pipeline/tools/serve.py
 ```
 
 Then open http://localhost:8765. The build reads the YouTube key from `keys/youtube.txt` (git-ignored) or `YT_API_KEY`.

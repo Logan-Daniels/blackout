@@ -3,7 +3,7 @@
 // pause and end screens, whose suggested videos can show other results.
 import { S, save, isRevealed, isLocked } from './store.js';
 import { renderDetails } from './details.js';
-import { D, team, logo, tint } from './data.js';
+import { D, team, logo, pairColours } from './data.js';
 import { t, fmtDay, lang } from './i18n.js';
 import { options } from './pick.js';
 import { h, esc } from './util.js';
@@ -36,7 +36,8 @@ function show(e) {
   const A = solo ? { c: '1b1d24', n: '', l: null } : team(e.lg, e.a), H = solo ? { c: 'e10600', n: '', l: null } : team(e.lg, e.h);
   const title = solo ? `${e.gp} · ${t('f1_' + e.kind)}` : locked ? t('locked_title') : `${A.n} @ ${H.n}`;
   m.hidden = false; document.body.style.overflow = 'hidden';
-  m.style.setProperty('--ca', tint(A)); m.style.setProperty('--ch', tint(H));
+  const [ca, ch] = solo ? ['1b1d24', 'e10600'] : pairColours(A, H);
+  m.style.setProperty('--ca', '#' + ca); m.style.setProperty('--ch', '#' + ch);
   const sub = [lgName(e.lg), fmtDay(e.day), locked ? '' : e.note, [e.ven, e.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
   m.innerHTML = `<div class="mbg"><div class="h1">${locked || solo ? '' : `<img src="${logo(A.l, 500)}" alt="">`}</div><div class="h2">${locked || solo ? '' : `<img src="${logo(H.l, 500)}" alt="">`}</div></div>
     <button class="mclose" aria-label="${esc(t('close'))}">✕</button>

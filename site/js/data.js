@@ -16,9 +16,30 @@ export async function day(d) {
 }
 export const team = (lg, id) => D.teams[lg]?.[id] || { n: '?', s: '?', a: '?', c: '8a93a3', l: null };
 export const logo = (path, w = 160) => path ? `https://a.espncdn.com/combiner/i?img=${encodeURIComponent(path)}&w=${w}&h=${w}` : '';
-// card tint: the team's main colour, or its second colour when the main one is close to white
-export function tint(t) {
-  const lum = h => { const n = parseInt(h || '888888', 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
-  const c = t.c && lum(t.c) < 0.9 ? t.c : (t.c2 && lum(t.c2) < 0.9 ? t.c2 : '8a93a3');
-  return '#' + c;
+// Card colours. Each team has a few colour options (main colour first, greys last); for a matchup
+// the page picks the pair that contrasts best, preferring each team's main colour when it already
+// does. Colours are softened towards white, except near-black, which stays dark so it reads as
+// black rather than grey. Dark halves get the logo version ESPN makes for dark backgrounds.
+const rgb = h => [0, 2, 4].map(i => parseInt(String(h).slice(i, i + 2), 16) || 0);
+const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+export const tinted = h => { const c = rgb(h), k = lum(c) < 0.03 ? 0.86 : 0.7; return c.map(v => Math.round(v * k + 255 * (1 - k))); };
+function lab(c) {
+  const [r, g, b] = c.map(lin), f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 }
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+const greyish = h => { const c = rgb(h); return Math.max(...c) - Math.min(...c) < 34; };
+export function pairColours(A, B) {
+  const pa = A.p?.length ? A.p : [A.c || '8a93a3'], pb = B.p?.length ? B.p : [B.c || '8a93a3'];
+  let best = null;
+  pa.forEach((a, i) => pb.forEach((b, j) => {
+    const s = Math.min(dE(tinted(a), tinted(b)), 38) - 8 * (i + j) - 12 * (greyish(a) + greyish(b));
+    if (!best || s > best[0]) best = [s, a, b];
+  }));
+  return [best[1], best[2]];
+}
+export const css = h => '#' + tinted(h).map(v => v.toString(16).padStart(2, '0')).join('');
+export const darkBg = h => lum(tinted(h)) < 0.2;
+export const teamLogo = (T, bg, w = 200) => logo(darkBg(bg) && T.ld ? T.ld : T.l, w);

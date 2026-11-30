@@ -22,4 +22,4 @@ Logan wants more phases done before the switch-over. Next is soccer: Premier Lea
 
 ## Useful commands
 
-All from `/Users/logandaniels/Documents/GitHub/blackout`: `node pipeline/build.mjs --out site/data` (local build; the first run backfills a week), `python3 -m http.server 8765 --directory site` (preview), `node pipeline/audit-coverage.mjs HANDLE[:title-regex] ...` (what a channel posts, where it is available, whether titles give scores away). Screenshots: `/Users/logandaniels/Documents/GitHub/vancouver-land/.venv/bin/python /Users/logandaniels/Documents/GitHub/vancouver-land/tools/cdp_shot.py URL OUT.jpg WIDTH HEIGHT WAIT [JS]`.
+All from `/Users/logandaniels/Documents/GitHub/blackout`: `node pipeline/build.mjs --out site/data` (local build; the first run backfills a week), `python3 pipeline/tools/serve.py` (preview), `node pipeline/audit-coverage.mjs HANDLE[:title-regex] ...` (what a channel posts, where it is available, whether titles give scores away). Screenshots: `/Users/logandaniels/Documents/GitHub/vancouver-land/.venv/bin/python /Users/logandaniels/Documents/GitHub/vancouver-land/tools/cdp_shot.py URL OUT.jpg WIDTH HEIGHT WAIT [JS]`.
