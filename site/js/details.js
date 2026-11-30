@@ -2,7 +2,7 @@
 // starting grid (F1) appear before the reveal because they don't give the result away; scores,
 // box scores, goals, scoring plays, pitching lines and classifications wait for it.
 import { D, team, logo, pairColours } from './data.js';
-import { t } from './i18n.js';
+import { t, spell } from './i18n.js';
 import { finNote } from './pick.js';
 import { esc } from './util.js';
 import { openCard } from './card.js';
@@ -42,7 +42,7 @@ export async function renderDetails(e, revealed, el) {
     if (sp === 'football' && d?.st?.some(x => x.length)) parts.push(nflLineup(e, d));
     if (revealed && d) parts.push(...({ basketball, hockey, football, baseball }[sp]?.(e, d) || []), ...boxes(e, d));
   }
-  if (revealed && d?.ts?.length) parts.push(box(t('team_stats'), table(['', team(e.lg, e.a).s, team(e.lg, e.h).s], d.ts.map(([k, label, x, y]) => tr([esc(t('ts_' + k) === 'ts_' + k ? label : t('ts_' + k)), esc(x), esc(y)])))));
+  if (revealed && d?.ts?.length) parts.push(box(t('team_stats'), table(['', team(e.lg, e.a).s, team(e.lg, e.h).s], d.ts.map(([k, label, x, y]) => tr([esc(t('ts_' + k) === 'ts_' + k ? spell(label) : t('ts_' + k)), esc(x), esc(y)])))));
   el.innerHTML = parts.length ? `<div class="det">${parts.join('')}</div>` : '';
   el.onclick = ev => { const b = ev.target.closest('[data-p]'); if (b) openCard(e, b.dataset.p, +b.dataset.s, LINES.get(b.dataset.p)); };
 }

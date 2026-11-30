@@ -3,7 +3,7 @@
 // is still hidden, so a card can never give away a later result.
 import { S, isRevealed } from './store.js';
 import { D, day, team } from './data.js';
-import { t, region } from './i18n.js';
+import { t, region, spell } from './i18n.js';
 import { h, esc } from './util.js';
 const W = 'https://site.web.api.espn.com/apis/common/v3/sports/';
 const get = u => fetch(u).then(r => (r.ok ? r.json() : null)).catch(() => null);
@@ -65,7 +65,7 @@ export async function openCard(e, id, side, info = {}) {
   // ESPN gives height and weight in feet, inches and pounds; outside Canada and the US they read in metric
   const inch = a.height || ((m => (m ? +m[1] * 12 + +m[2] : 0))(/(\d+)'\s*(\d+)/.exec(a.displayHeight || ''))), lb = a.weight || parseFloat(a.displayWeight) || 0;
   const size = metric ? [inch && `${Math.round(inch * 2.54)} cm`, lb && `${Math.round(lb * 0.4536)} kg`] : [a.displayHeight, a.displayWeight];
-  box.querySelector('.pbio').textContent = [a.displayJersey, a.position?.displayName, T.n, a.age && t('age', { n: a.age }), ...size, L.sp === 'soccer' ? null : a.citizenship].filter(Boolean).join(' · '); // soccer shows nationality as a flag below
+  box.querySelector('.pbio').textContent = [a.displayJersey, spell(a.position?.displayName), T.n, a.age && t('age', { n: a.age }), ...size, L.sp === 'soccer' ? null : a.citizenship].filter(Boolean).join(' · '); // soccer shows nationality as a flag below
   const body = box.querySelector('.pbody'), parts = [];
   // the player's club crest and country flag, for every sport: the club at the time for a finished
   // tournament, otherwise ESPN's current team; the flag from ESPN (soccer) or from the birthplace
@@ -75,8 +75,11 @@ export async function openCard(e, id, side, info = {}) {
   if (bits.length) parts.push(`<div class="pmeta">${bits.map(b => `<span>${b.l ? `<img src="${esc(b.l)}" alt="">` : ''}${esc(b.n)}</span>`).join('')}</div>`);
   const st = ov?.statistics;
   if (st?.splits?.length && st.labels?.length) {
-    if (!isRevealed(e)) { if (!info.line?.length) parts.push(`<p class="hint">${esc(t('stats_reveal'))}</p>`); }
-    else if (await nothingLaterHidden(e, teamId)) parts.push(`<h3>${esc(t('season_stats'))}</h3>${tab(['', ...st.labels], st.splits.map(s => [s.displayName, ...s.stats]))}`);
+    // season numbers just show, except in tournaments (the World Cup, the Olympics), where they follow the reveals
+    const table = `<h3>${esc(t('season_stats'))}</h3>${tab(['', ...st.labels], st.splits.map(s => [s.displayName, ...s.stats]))}`;
+    if (!D.index.leagues[e.lg]?.tour) parts.push(table);
+    else if (!isRevealed(e)) { if (!info.line?.length) parts.push(`<p class="hint">${esc(t('stats_reveal'))}</p>`); }
+    else if (await nothingLaterHidden(e, teamId)) parts.push(table);
     else parts.push(`<p class="hint">${esc(t('stats_later'))}</p>`);
   }
   body.innerHTML = parts.join('') || '';

@@ -49,7 +49,7 @@
   "set_spoilers_h": "Divulgâcheurs",
   "set_spoilers_p": "Les résultats n'apparaissent qu'à l'intérieur d'un match, quand vous les affichez. Activez cette option pour les ligues dont les résultats ne vous dérangent pas.",
   "set_country_h": "Pays",
-  "set_country_p": "Détermine quels faits saillants vous pouvez regarder. Détecté d'après votre fuseau horaire : {detected}.",
+  "set_country_p": "Détermine quels faits saillants vous pouvez regarder. Détecté d’après votre connexion : {detected}.",
   "set_lang_h": "Langue",
   "set_lang_p": "Met aussi en premier les commentaires dans votre langue, quand un diffuseur les offre.",
   "c_CA": "Canada",

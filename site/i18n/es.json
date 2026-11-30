@@ -49,7 +49,7 @@
   "set_spoilers_h": "Spoilers",
   "set_spoilers_p": "Los resultados solo aparecen dentro de un partido, cuando los muestras. Actívalo para las ligas cuyos resultados no te importa ver.",
   "set_country_h": "País",
-  "set_country_p": "Define qué resúmenes puedes ver. Detectado según tu zona horaria: {detected}.",
+  "set_country_p": "Define qué resúmenes puedes ver. Detectado según tu conexión: {detected}.",
   "set_lang_h": "Idioma",
   "set_lang_p": "También pone primero la narración en tu idioma, cuando una televisora la ofrece.",
   "c_CA": "Canadá",

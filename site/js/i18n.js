@@ -18,15 +18,41 @@ function detectLang() {
   for (const l of navigator.languages || [navigator.language || 'en']) { const c = (l || '').slice(0, 2).toLowerCase(); if (LANGS[c]) return c; }
   return 'en';
 }
+// The visitor's country comes from their IP address, through the portfolio site's Worker (Cloudflare's own
+// lookup; nothing is stored), with the time zone as a fallback and Settings able to override both.
+// It decides which highlights can play, date formats and spelling (centre, defence; center, defense in the US).
+let AUTO = null;
+async function ipCountry() {
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 1500);
+    const r = await fetch('https://logan-daniels.com/api/geo', { signal: ctl.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    const c = (await r.json()).country;
+    return /^[A-Z]{2}$/.test(c || '') ? c : null;
+  } catch { return null; }
+}
+export const detected = () => AUTO;
 export async function initI18n() {
   LANG = S.lang || detectLang();
-  REGION = S.region || detectRegion();
+  AUTO = (await ipCountry()) || detectRegion();
+  REGION = S.region || AUTO;
   STR = await (await fetch(`./i18n/${LANG}.json`)).json();
   document.documentElement.lang = locale();
 }
 export const lang = () => LANG;
 export const region = () => REGION;
-export const locale = () => LANG === 'fr' ? 'fr-CA' : LANG === 'es' ? 'es-US' : `en-${['CA', 'GB'].includes(REGION) ? REGION : 'US'}`;
+export const locale = () => LANG === 'fr' ? 'fr-CA' : LANG === 'es' ? 'es-US' : REGION === 'US' ? 'en-US' : REGION === 'CA' ? 'en-CA' : 'en-GB';
+// ESPN writes American English; outside the US, English visitors get centre, defence, offence, colour
+export function spell(s) {
+  if (LANG !== 'en' || REGION === 'US' || !s) return s;
+  return String(s).replace(/\b([Cc])enter(s?)\b/g, '$1entre$2').replace(/\b([Dd])efense(man|men)?\b/g, '$1efence$2').replace(/\b([Oo])ffense\b/g, '$1ffence')
+    .replace(/\b([Cc])olor(s?)\b/g, '$1olour$2').replace(/\b([Ff])avorite(s?)\b/g, '$1avourite$2');
+}
+// a country's name in the page's language, for any code (the Settings list only names CA, GB, US)
+export function countryName(c) {
+  if (!c || c === 'XX') return t('c_XX');
+  try { return new Intl.DisplayNames([locale()], { type: 'region' }).of(c) || c; } catch { return c; }
+}
 export function t(k, vars) {
   let s = STR[`${k}@${REGION}`] ?? STR[k] ?? k;
   if (vars) s = s.replace(/\{(\w+)\}/g, (_, x) => vars[x] ?? '');

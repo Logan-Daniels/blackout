@@ -2,7 +2,7 @@
 // options, country and language. Saved on the device as soon as anything changes.
 import { S, save, modeOf } from './store.js';
 import { D, logo } from './data.js';
-import { t, lang, region, detectRegion, LANGS, REGIONS } from './i18n.js';
+import { t, lang, region, detected, countryName, LANGS, REGIONS } from './i18n.js';
 import { h, esc, norm } from './util.js';
 
 let done = null, sel = null, query = '';
@@ -28,13 +28,13 @@ function draw() {
     <h3>${esc(t('set_leagues_h'))}</h3><p class="hint">${esc(t('set_leagues_p'))}</p>
     <div class="cols"><div id="rows"></div><div id="pick"></div></div>
     <h3>${esc(t('set_spoilers_h'))}</h3><p class="hint">${esc(t('set_spoilers_p'))}</p><div id="spo"></div>
-    <div class="cols"><div><h3>${esc(t('set_country_h'))}</h3><p class="hint">${esc(t('set_country_p', { detected: t('c_' + detectRegion()) }))}</p><div class="opts" id="cty"></div></div>
+    <div class="cols"><div><h3>${esc(t('set_country_h'))}</h3><p class="hint">${esc(t('set_country_p', { detected: countryName(detected()) }))}</p><div class="opts" id="cty"></div></div>
     <div><h3>${esc(t('set_lang_h'))}</h3><p class="hint">${esc(t('set_lang_p'))}</p><div class="opts" id="lng"></div></div></div>`;
   p.querySelector('header .icon').onclick = close;
   P().innerHTML = ''; P().append(p);
   rows(p.querySelector('#rows')); picker(p.querySelector('#pick')); spoilers(p.querySelector('#spo'));
   const cty = p.querySelector('#cty');
-  for (const c of REGIONS) cty.append(h('button', { class: 'opt' + (region() === c ? ' on' : ''), on: { click: () => { S.region = c === detectRegion() ? null : c; save(); location.reload(); } } }, esc(t('c_' + c))));
+  for (const c of REGIONS) cty.append(h('button', { class: 'opt' + (region() === c ? ' on' : ''), on: { click: () => { S.region = c === detected() ? null : c; save(); location.reload(); } } }, esc(t('c_' + c))));
   const lng = p.querySelector('#lng');
   for (const [c, name] of Object.entries(LANGS)) lng.append(h('button', { class: 'opt' + (lang() === c ? ' on' : ''), lang: c, on: { click: () => { S.lang = c; save(); location.reload(); } } }, esc(name)));
 }

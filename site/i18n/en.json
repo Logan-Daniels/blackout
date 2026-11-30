@@ -52,7 +52,7 @@
   "set_spoilers_h": "Spoilers",
   "set_spoilers_p": "Results only ever appear inside a game, once you switch them on. Turn this on for leagues you don't mind seeing.",
   "set_country_h": "Country",
-  "set_country_p": "Decides which highlights can play for you. Detected from your time zone: {detected}.",
+  "set_country_p": "Decides which highlights can play for you. Detected from your connection: {detected}.",
   "set_lang_h": "Language",
   "set_lang_p": "Also puts commentary in your language first, where a broadcaster offers it.",
   "c_CA": "Canada",
@@ -155,5 +155,9 @@
   "bx_punting": "Punting",
   "bx_forwards": "Forwards",
   "bx_defenses": "Defence",
-  "bx_batting": "Batting"
+  "bx_batting": "Batting",
+  "offence@US": "offense",
+  "defence@US": "defense",
+  "bx_defensive@US": "Defense",
+  "bx_defenses@US": "Defense"
 }
