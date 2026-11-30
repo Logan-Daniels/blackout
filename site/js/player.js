@@ -35,7 +35,7 @@ function show(e) {
   const solo = !e.a, m = M(), locked = isLocked(e);
   const A = solo ? { c: '1b1d24', n: '', l: null } : team(e.lg, e.a), H = solo ? { c: 'e10600', n: '', l: null } : team(e.lg, e.h);
   const soc = D.index.leagues[e.lg].sp === 'soccer';
-  const title = solo ? `${e.gp} · ${t('f1_' + e.kind)}` : locked ? t('locked_title') : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
+  const title = solo ? `${e.gp} · ${t('f1_' + e.kind)}` : locked ? (D.index.leagues[e.lg].tour && e.note ? roundOf(e.note) : t('locked_title')) : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
   m.hidden = false; document.body.style.overflow = 'hidden';
   const [ca, ch] = solo ? ['1b1d24', 'e10600'] : pairColours(A, H);
   const [L, R, cl, cr] = soc ? [H, A, ch, ca] : [A, H, ca, ch]; // left and right halves of the background
@@ -66,7 +66,7 @@ function show(e) {
 
 function lockedView(e) {
   const box = document.getElementById('pl');
-  box.append(h('div', { class: 'msg' }, `<div><h2>${esc(t('locked_title'))}</h2><p>${esc(t('locked_p'))}</p><button class="btn" id="unlock">${esc(t('reveal_matchup'))}</button></div>`));
+  box.append(h('div', { class: 'msg' }, `<div><h2>${esc(D.index.leagues[e.lg].tour && e.note ? roundOf(e.note) : t('locked_title'))}</h2><p>${esc(t('locked_p'))}</p><button class="btn" id="unlock">${esc(t('reveal_matchup'))}</button></div>`));
   box.querySelector('#unlock').onclick = () => { S.unlocked[e.id] = 1; save(); show(e); };
 }
 

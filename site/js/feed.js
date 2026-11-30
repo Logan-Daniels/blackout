@@ -1,6 +1,6 @@
 import { S, save, isLocked, showsEvent, modeOf } from './store.js';
 import { D, day, team, logo, pairColours, css, logoFor } from './data.js';
-import { t, fmtDay, relDay, lang, locale } from './i18n.js';
+import { t, fmtDay, relDay, lang, locale, roundOf } from './i18n.js';
 import { status } from './pick.js';
 import { openGame } from './player.js';
 import { h, esc, norm } from './util.js';
@@ -83,11 +83,12 @@ function card(e, list) {
   const A = solo ? null : team(e.lg, e.a), H = solo ? null : team(e.lg, e.h), [ca, ch] = solo ? [] : pairColours(A, H);
   const soc = D.index.leagues[e.lg].sp === 'soccer'; // soccer reads home team first, on the left
   const [L, R, cl, cr] = soc ? [H, A, ch, ca] : [A, H, ca, ch];
-  const label = solo ? f1Label(e) : locked ? `${lgName(e.lg)} · ${t('locked_title')}` : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
+  const lockName = D.index.leagues[e.lg].tour && e.note ? roundOf(e.note) : t('locked_title');
+  const label = solo ? f1Label(e) : locked ? `${lgName(e.lg)} · ${lockName}` : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
   const b = h('button', { class: `card ${st}${locked ? ' locked' : ''}${solo ? ' solo' : ''}`, style: solo ? '' : `--ca:${css(cl)};--ch:${css(cr)}`, title: label, 'aria-label': `${label}. ${t('st_' + st)}` });
   const lg = logo(D.index.leagues[e.lg].logo, 200);
   let x = solo ? `<span class="half a"></span><span class="half h"${flag(e)}></span><img class="lo a" src="${lg}" alt=""><span class="gp"><b>${esc(e.gp)}</b><small>${esc(t('f1_' + e.kind))}</small></span>`
-    : locked ? `<img class="lgmark" src="${lg}" alt=""><span class="locknote">${esc(t('locked_title'))}</span>`
+    : locked ? `<img class="lgmark" src="${lg}" alt=""><span class="locknote">${esc(lockName)}</span>`
     : `<span class="half a"></span><span class="half h"></span>${img('a', logoFor(L, cl))}${img('h', logoFor(R, cr))}`;
   if (S.watched[e.id]) x += '<span class="badge w" aria-hidden="true">✓</span>';
   if (st !== 'play') x += `<span class="badge s" aria-hidden="true">${{ link: '↗', none: '⊘', pending: '…' }[st]}</span>`;

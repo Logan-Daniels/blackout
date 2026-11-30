@@ -1,4 +1,5 @@
 // Everything the visitor chooses lives in localStorage on their device. There is no account.
+import { D } from './data.js';
 const KEY = 'blackout:v2';
 const DEF = {
   lang: null, region: null,      // null = detect
@@ -20,7 +21,8 @@ const dayBefore = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.ge
 export const isRevealed = e => !!(S.scores[e.lg] || S.revealed[e.id] || (S.through[e.lg] && S.through[e.lg] >= e.day));
 // a playoff or knockout matchup can give earlier results away, so visitors can choose (in Settings)
 // to keep those matchups hidden until revealed; off by default
-export const isLocked = e => !!S.hideMatchups && !!e.lock && !isRevealed(e) && !S.unlocked[e.id] && !(S.through[e.lg] && S.through[e.lg] >= dayBefore(e.day));
+// tournaments (the World Cup) hide them by default, as the World Cup edition did, until the day slider passes them
+export const isLocked = e => !!(S.hideMatchups || D.index?.leagues?.[e.lg]?.tour) && !!e.lock && !isRevealed(e) && !S.unlocked[e.id] && !(S.through[e.lg] && S.through[e.lg] >= dayBefore(e.day));
 export const modeOf = lg => S.show[lg] || 'all';
 export function showsEvent(e) {
   const m = modeOf(e.lg);
