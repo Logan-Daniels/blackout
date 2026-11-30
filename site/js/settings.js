@@ -99,6 +99,10 @@ function toggle(id) {
 }
 
 function spoilers(box) {
+  const hm = h('div', { class: 'srow' }, `<label>${esc(t('hide_matchups'))}</label>`);
+  const sw0 = h('label', { class: 'switch' }, `<input type="checkbox"${S.hideMatchups ? ' checked' : ''}><span>${esc(t('hide_matchups_p'))}</span>`);
+  sw0.querySelector('input').onchange = ev => { S.hideMatchups = ev.target.checked; save(); };
+  hm.append(sw0); box.append(hm);
   for (const lg of S.order) {
     const L = D.index.leagues[lg], r = h('div', { class: 'srow' });
     r.innerHTML = `<label><img src="${logo(L.logo, 44)}" alt="">${esc(lgName(lg))}</label>`;

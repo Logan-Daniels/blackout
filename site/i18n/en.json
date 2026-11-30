@@ -116,5 +116,7 @@
   "st_offsides": "Offsides",
   "st_saves": "Saves",
   "vs": "v",
-  "play": "Play highlights"
+  "play": "Play highlights",
+  "hide_matchups": "Hide playoff and knockout matchups",
+  "hide_matchups_p": "Who reaches a later round gives earlier results away"
 }

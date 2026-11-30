@@ -113,5 +113,7 @@
   "st_offsides": "Hors-jeu",
   "st_saves": "Arrêts",
   "vs": "c.",
-  "play": "Lire les faits saillants"
+  "play": "Lire les faits saillants",
+  "hide_matchups": "Masquer les affiches des séries et des phases éliminatoires",
+  "hide_matchups_p": "Savoir qui atteint un tour suivant dévoile des résultats précédents"
 }

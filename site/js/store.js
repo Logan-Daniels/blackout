@@ -7,6 +7,7 @@ const DEF = {
   scores: {},                    // league -> true: show results straight away in the game view
   revealed: {}, unlocked: {},    // game id -> 1: result revealed / playoff matchup revealed
   watched: {},                   // game id -> 1
+  hideMatchups: false,           // opt-in: hide playoff and knockout matchups until revealed
   noembed: {},                   // source -> time it last refused to play here (rechecked after a week)
 };
 let saved = {};
@@ -15,8 +16,9 @@ export const S = { ...structuredClone(DEF), ...saved };
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode: settings last for this visit */ } }
 // results only ever appear inside a game: revealed there, or shown straight away for a league
 export const isRevealed = e => !!(S.scores[e.lg] || S.revealed[e.id]);
-// a playoff or knockout matchup gives earlier results away, so it stays hidden until revealed
-export const isLocked = e => !!e.lock && !isRevealed(e) && !S.unlocked[e.id];
+// a playoff or knockout matchup can give earlier results away, so visitors can choose (in Settings)
+// to keep those matchups hidden until revealed; off by default
+export const isLocked = e => !!S.hideMatchups && !!e.lock && !isRevealed(e) && !S.unlocked[e.id];
 export const modeOf = lg => S.show[lg] || 'all';
 export function showsEvent(e) {
   const m = modeOf(e.lg);

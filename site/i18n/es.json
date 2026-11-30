@@ -113,5 +113,7 @@
   "st_offsides": "Fueras de juego",
   "st_saves": "Atajadas",
   "vs": "vs.",
-  "play": "Ver el resumen"
+  "play": "Ver el resumen",
+  "hide_matchups": "Ocultar los cruces de playoffs y eliminatorias",
+  "hide_matchups_p": "Saber quién llega a la siguiente ronda revela resultados anteriores"
 }
