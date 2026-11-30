@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>yt debug</title><body><pre id="log"></pre>
+<script>
+const log = (...a) => { document.getElementById('log').textContent += a.join(' ') + '\n'; };
+const ids = new URLSearchParams(location.search).get('ids').split(',');
+const t0 = Date.now();
+window.onYouTubeIframeAPIReady = () => {
+  log('api ready', Date.now() - t0, 'ms');
+  ids.forEach(v => ['https://www.youtube-nocookie.com', 'https://www.youtube.com'].forEach(host => {
+    const d = document.createElement('div'); document.body.append(d); const tag = v + ' ' + host.slice(12, 19);
+    new YT.Player(d, { host, videoId: v, width: 320, height: 180, playerVars: { autoplay: 1, mute: 1, playsinline: 1, origin: location.origin },
+      events: { onReady: () => log(tag, 'ready'), onStateChange: e => log(tag, 'state', e.data), onError: e => log(tag, 'ERROR', e.data) } });
+  }));
+};
+const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => log('api failed to load'); document.head.append(s);
+</script>

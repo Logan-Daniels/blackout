@@ -1,0 +1,148 @@
+// BLACKOUT data build. One run: refresh teams, fetch recent final games, find new official
+// highlight uploads, match them to games, refresh views, rank, and write the files the site reads.
+//   node pipeline/build.mjs [--out site/data] [--prev <dir with last run's files>] [--days 3] [--backfill 7]
+// State (matched videos, view snapshots, channel ids) lives in <out>/state.json and is carried
+// forward from --prev, which in CI is the currently deployed site.
+import fs from 'node:fs';
+import path from 'node:path';
+import { LEAGUES, ACTIVE } from './config/leagues.mjs';
+import { SOURCES } from './config/sources.mjs';
+import * as yt from './lib/youtube.mjs';
+import * as espn from './lib/espn.mjs';
+import { aliasIndex, findTeams, titleDate, pickEvent } from './lib/match.mjs';
+import { fitTau, estimate24, DEFAULT_TAU } from './lib/rank.mjs';
+import { readJSON, writeJSON, dateInTZ, addDays, hoursBetween } from './lib/util.mjs';
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const OUT = path.resolve(arg('out', 'site/data')), PREV = path.resolve(arg('prev', OUT));
+const NOW = new Date(), nowIso = NOW.toISOString();
+const state = readJSON(path.join(PREV, 'state.json')) || { v: 1, channels: {}, videos: {}, seen: {}, teamsAt: null, curve: {} };
+const fresh = !Object.keys(state.videos).length;
+const SPAN = fresh ? +arg('backfill', 7) : +arg('days', 3);
+const prevIndex = readJSON(path.join(PREV, 'index.json')) || { days: [] };
+const log = (...a) => console.log(...a);
+const t0 = Date.now();
+
+// 1. teams, refreshed daily
+const teams = readJSON(path.join(PREV, 'teams.json')) || {};
+if (!state.teamsAt || hoursBetween(state.teamsAt, nowIso) > 24 || ACTIVE.some(l => !teams[l])) {
+  for (const lg of ACTIVE) {
+    try { teams[lg] = Object.fromEntries((await espn.teams(lg)).map(t => [t.id, t])); } catch (e) { log('! teams', lg, e.message); }
+  }
+  state.teamsAt = nowIso;
+}
+const idx = Object.fromEntries(ACTIVE.map(lg => [lg, aliasIndex(Object.values(teams[lg] || {}), LEAGUES[lg].aliases)]));
+
+// 2. final games for the window, starting from the previous files so a failed fetch loses nothing
+const days = {}, byLeague = {};
+const windowDays = new Set();
+for (const lg of ACTIVE) {
+  const today = dateInTZ(NOW, LEAGUES[lg].tz);
+  for (let k = SPAN; k >= 0; k--) windowDays.add(addDays(today, -k));
+}
+for (const day of windowDays) {
+  days[day] = {};
+  for (const e of readJSON(path.join(PREV, 'days', day + '.json'))?.events || []) { const { hl, rk, ...ev } = e; ev.day = day; days[day][ev.id] = ev; }
+}
+for (const lg of ACTIVE) {
+  for (const day of windowDays) {
+    try { for (const e of await espn.scoreboard(lg, day)) if (e.done) days[day][e.id] = e; }
+    catch (err) { log('! scoreboard', lg, day, err.message); }
+  }
+}
+for (const day of windowDays) for (const e of Object.values(days[day])) (byLeague[e.lg] ||= []).push(e);
+
+// 3. new uploads from each official channel, matched to games
+const since = new Date(NOW - (SPAN + 1) * 864e5).toISOString();
+const byHandle = {};
+for (const s of SOURCES) if (s.leagues.some(l => ACTIVE.includes(l))) (byHandle[s.handle] ||= []).push(s);
+const srcFor = (srcs, title) => srcs.find(s => s.include.test(title) && !(s.exclude && s.exclude.test(title)));
+const found = {};
+for (const [handle, srcs] of Object.entries(byHandle)) {
+  try {
+    const ch = state.channels[handle] ||= await yt.resolveChannel(handle);
+    const from = !fresh && state.seen[handle] ? new Date(Math.max(new Date(since), new Date(state.seen[handle]) - 6 * 3.6e6)).toISOString() : since;
+    const ups = await yt.listUploads(ch.uploads, from, fresh ? 12 : 4);
+    if (ups[0]) state.seen[handle] = ups[0].pub;
+    const cand = ups.filter(u => !state.videos[u.id] && srcFor(srcs, u.title));
+    for (const v of await yt.details(cand.map(c => c.id))) {
+      const title = v.snippet.title, src = srcFor(srcs, title);
+      const lg = src.league ? src.league(title) : src.leagues[0];
+      if (!ACTIVE.includes(lg) || !teams[lg]) continue;
+      const base = { s: src.id, lg, pub: v.snippet.publishedAt, dur: yt.secs(v.contentDetails.duration), emb: v.status.embeddable ? 1 : 0,
+        ...yt.regions(v), l: src.lang, ok: yt.playable(v), views: +v.statistics?.viewCount || 0, title };
+      if (src.kind === 'nightly') {
+        const date = titleDate(title, src.date), chs = yt.chapters(v.snippet.description), map = {};
+        chs.forEach((c, i) => {
+          const ev = pickEvent(byLeague[lg] || [], findTeams(c.label, idx[lg]), date, base.pub);
+          if (ev) map[ev.id] = [c.t, chs[i + 1] ? chs[i + 1].t : base.dur];
+        });
+        if (Object.keys(map).length) { state.videos[v.id] = { ...base, day: date, ch: map }; found[src.id] = (found[src.id] || 0) + 1; }
+        continue;
+      }
+      const ev = pickEvent(byLeague[lg] || [], findTeams(title, idx[lg]), titleDate(title, src.date), base.pub);
+      if (!ev) continue;
+      state.videos[v.id] = { ...base, ev: ev.id, day: ev.day, ext: src.ext && src.ext.test(title) ? 1 : 0 };
+      found[src.id] = (found[src.id] || 0) + 1;
+    }
+  } catch (e) { log('! channel', handle, e.message); }
+}
+
+// 4. refresh views and availability for recent videos, and record view snapshots for ranking
+const oldest = [...windowDays].sort()[0];
+const recent = Object.keys(state.videos).filter(id => state.videos[id].day >= addDays(oldest, -1));
+const seenNow = new Set();
+for (const d of await yt.details(recent, 'status,contentDetails,statistics').catch(e => (log('! refresh', e.message), []))) {
+  const v = state.videos[d.id]; seenNow.add(d.id);
+  v.views = +d.statistics?.viewCount || 0; v.emb = d.status.embeddable ? 1 : 0; v.ok = yt.playable(d);
+  delete v.r; delete v.b; Object.assign(v, yt.regions(d));
+  const age = hoursBetween(v.pub, nowIso), snaps = v.snaps ||= [];
+  if (age < 36 && (!snaps.length || age - snaps.at(-1)[0] >= 0.75)) snaps.push([+age.toFixed(2), v.views]);
+}
+for (const id of recent) if (!seenNow.has(id)) state.videos[id].ok = false; // deleted or made private
+for (const s of SOURCES) { const tau = fitTau(Object.values(state.videos).filter(v => v.s === s.id)); if (tau) state.curve[s.id] = tau; }
+
+// 5. write day files, teams, index and state
+const prio = Object.fromEntries(SOURCES.map(s => [s.id, s.prio]));
+const blocksEmbed = new Set(SOURCES.filter(s => s.embed === false).map(s => s.id));
+const byEvent = {};
+for (const [id, v] of Object.entries(state.videos)) {
+  if (v.ok === false) continue;
+  if (v.ev) (byEvent[v.ev] ||= []).push([id, v, null]);
+  else for (const [ev, seg] of Object.entries(v.ch || {})) (byEvent[ev] ||= []).push([id, v, seg]);
+}
+const counts = {};
+for (const day of windowDays) {
+  const evs = Object.values(days[day]).map(e => {
+    const vids = (byEvent[e.id] || []).sort((x, y) => prio[x[1].s] - prio[y[1].s] || x[1].ext - y[1].ext);
+    const hl = vids.map(([id, v, seg]) => ({ v: id, s: v.s, e: blocksEmbed.has(v.s) ? 0 : v.emb, l: v.l, d: seg ? seg[1] - seg[0] : v.dur, ...(v.ext ? { x: 1 } : {}),
+      ...(v.r ? { r: v.r } : {}), ...(v.b ? { b: v.b } : {}), ...(seg ? { st: seg[0], en: seg[1] } : {}) }));
+    const rankable = vids.filter(([, v, seg]) => !seg && !v.ext);
+    const primary = rankable.filter(([, v]) => prio[v.s] === 1);
+    const pool = primary.length ? primary : rankable;
+    const best = Math.max(0, ...pool.map(([, v]) => estimate24(v, nowIso, state.curve[v.s] || DEFAULT_TAU)));
+    const { day: _d, done, st, stype, ...out } = e;
+    return { ...out, hl, rk: best > 0 ? Math.round(Math.log10(best) * 1000) : -1 };
+  }).sort((a, b) => b.rk - a.rk || (a.t < b.t ? -1 : 1));
+  if (!evs.length) continue;
+  writeJSON(path.join(OUT, 'days', day + '.json'), { day, events: evs });
+  counts[day] = {}; for (const e of evs) counts[day][e.lg] = (counts[day][e.lg] || 0) + 1;
+}
+if (OUT !== PREV && fs.existsSync(path.join(PREV, 'days'))) {
+  for (const f of fs.readdirSync(path.join(PREV, 'days'))) if (!windowDays.has(f.slice(0, 10))) fs.copyFileSync(path.join(PREV, 'days', f), path.join(OUT, 'days', f));
+}
+const allDays = new Map(prevIndex.days.map(d => [d.d, d.n]));
+for (const [d, n] of Object.entries(counts)) allDays.set(d, n);
+for (const vid of Object.values(state.videos)) {
+  if (vid.day < addDays(oldest, -4)) delete vid.snaps;
+  if (vid.day < addDays(oldest, -30)) delete vid.views; // YouTube API data is not kept beyond 30 days
+}
+const leagues = Object.fromEntries(ACTIVE.map(k => { const L = LEAGUES[k]; return [k, { sp: L.sport, n: L.names, s: L.short, c: L.color, logo: `/i/teamlogos/leagues/500/${k}.png` }]; }));
+const sources = Object.fromEntries(SOURCES.map(s => [s.id, { n: s.name, l: s.lang, p: s.prio, k: s.kind, ...(s.si ? { si: 1 } : {}), av: state.channels[s.handle]?.avatar || null }]));
+const slim = Object.fromEntries(Object.entries(teams).filter(([k]) => ACTIVE.includes(k)).map(([k, ts]) =>
+  [k, Object.fromEntries(Object.entries(ts).map(([id, t]) => [id, { n: t.n, s: t.s, a: t.a, c: t.c, c2: t.c2, l: t.l }]))]));
+writeJSON(path.join(OUT, 'teams.json'), slim);
+writeJSON(path.join(OUT, 'index.json'), { v: 1, generated: nowIso, leagues, sources,
+  days: [...allDays].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, n]) => ({ d, n })) });
+writeJSON(path.join(OUT, 'state.json'), state);
+log(`built ${Object.keys(counts).length} days, ${Object.values(counts).reduce((a, n) => a + Object.values(n).reduce((x, y) => x + y, 0), 0)} games; new videos ${JSON.stringify(found)}; YouTube units ${yt.usage.units}; ${((Date.now() - t0) / 1000).toFixed(1)}s`);

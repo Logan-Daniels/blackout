@@ -1,0 +1,53 @@
+name: Build and publish
+
+# Every 10 minutes: refresh games and highlights, then publish the whole site to the gh-pages
+# branch as a single commit that replaces the last one, so the repository never grows. GitHub
+# Pages serves gh-pages at blackout.logan-daniels.com. The pipeline's memory (matched videos, view
+# snapshots) lives in data/state.json inside the published site and is read back on each run.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push gh-pages
+  actions: write    # keep this schedule switched on (see the last step)
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Read back the last published data
+        run: |
+          mkdir -p prev
+          if git fetch -q --depth 1 origin gh-pages; then git archive FETCH_HEAD data | tar -x -C prev; else echo "first run: no previous data"; fi
+      - name: Build data
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+        run: node pipeline/build.mjs --prev prev/data --out dist/data
+      - name: Assemble site
+        run: node pipeline/assemble.mjs dist
+      - name: Publish to gh-pages
+        run: |
+          cd dist
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Publish $(date -u +'%Y-%m-%dT%H:%MZ')"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+      - name: Keep the schedule on
+        # GitHub switches off schedules in repositories with no activity for 60 days; re-enabling
+        # once a day resets that clock without adding commits to main.
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H%M)" \< "0010" ]; then gh api -X PUT "repos/${{ github.repository }}/actions/workflows/publish.yml/enable"; fi

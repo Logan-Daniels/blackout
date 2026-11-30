@@ -1,0 +1,14 @@
+{
+  "name": "BLACKOUT · highlights without the score",
+  "short_name": "BLACKOUT",
+  "description": "Official highlights with every score hidden until you choose to see it.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d0f13",
+  "theme_color": "#0d0f13",
+  "icons": [
+    { "src": "./img/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./img/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
