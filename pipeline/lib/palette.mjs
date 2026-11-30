@@ -30,7 +30,7 @@ function decodePNG(buf) {
     for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, s = x * bpp; px[o] = cur[s]; px[o + 1] = cur[s + 1]; px[o + 2] = cur[s + 2]; px[o + 3] = bpp === 4 ? cur[s + 3] : 255; }
     prev = cur;
   }
-  return px;
+  return { px, w, h };
 }
 const hex = c => c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -52,8 +52,8 @@ export async function palette(t) {
   if (t.l) {
     try {
       const r = await fetch(`https://a.espncdn.com/combiner/i?img=${encodeURIComponent(t.l)}&w=64&h=64`);
-      const px = r.ok ? decodePNG(Buffer.from(await r.arrayBuffer())) : null;
-      if (px) fromLogo = logoColours(px);
+      const img = r.ok ? decodePNG(Buffer.from(await r.arrayBuffer())) : null;
+      if (img) fromLogo = logoColours(img.px);
       await sleep(60);
     } catch { /* keep ESPN's colours only */ }
   }
@@ -61,4 +61,34 @@ export async function palette(t) {
   const uniq = []; for (const c of all) if (!uniq.some(u => dist(u, c) < 48)) uniq.push(c);
   const ordered = uniq.filter(c => !greyish(c)).concat(uniq.filter(greyish));
   return (ordered.length ? ordered : [[138, 147, 163]]).slice(0, 4).map(hex);
+}
+
+// What a logo is made of, overall and along its outer edge (the pixels next to transparency),
+// as [[hex, share], ...]. The page uses this to avoid a background the logo would blend into,
+// such as Liverpool's red crest on a red half, and to choose between ESPN's standard and
+// dark-background versions of the logo.
+function summarise(bins, total) {
+  const cols = [...bins.values()].filter(e => e[0] / total > 0.03).sort((a, b) => b[0] - a[0]).map(e => [[e[1] / e[0], e[2] / e[0], e[3] / e[0]], e[0] / total]);
+  const out = [];
+  for (const [c, f] of cols) { const near = out.find(o => dist(o[0], c) < 40); if (near) near[1] += f; else out.push([c, f]); }
+  return out.slice(0, 5).map(([c, f]) => [hex(c), Math.round(f * 100) / 100]);
+}
+export async function profile(path) {
+  if (!path) return null;
+  try {
+    const r = await fetch(`https://a.espncdn.com/combiner/i?img=${encodeURIComponent(path)}&w=64&h=64`);
+    const img = r.ok ? decodePNG(Buffer.from(await r.arrayBuffer())) : null;
+    await sleep(60);
+    if (!img) return null;
+    const { px, w, h } = img, a = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : px[(y * w + x) * 4 + 3]);
+    const all = new Map(), edge = new Map(); let na = 0, ne = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (a(x, y) < 200) continue;
+      const i = (y * w + x) * 4, k = (px[i] >> 5) * 64 + (px[i + 1] >> 5) * 8 + (px[i + 2] >> 5);
+      const add = m => { const e = m.get(k) || [0, 0, 0, 0]; e[0]++; e[1] += px[i]; e[2] += px[i + 1]; e[3] += px[i + 2]; m.set(k, e); };
+      add(all); na++;
+      if (a(x - 1, y) < 100 || a(x + 1, y) < 100 || a(x, y - 1) < 100 || a(x, y + 1) < 100) { add(edge); ne++; }
+    }
+    return na ? { a: summarise(all, na), e: ne ? summarise(edge, ne) : [] } : null;
+  } catch { return null; }
 }

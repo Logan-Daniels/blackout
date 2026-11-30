@@ -1,5 +1,5 @@
 import { S, isLocked, showsEvent, modeOf } from './store.js';
-import { D, day, team, logo, pairColours, css, teamLogo } from './data.js';
+import { D, day, team, logo, pairColours, css, logoFor } from './data.js';
 import { t, fmtDay, relDay, lang } from './i18n.js';
 import { status } from './pick.js';
 import { openGame } from './player.js';
@@ -43,6 +43,8 @@ function daySection(d, evs) {
 }
 
 const f1Label = e => `${e.gp} · ${t('f1_' + e.kind)}`;
+const img = (side, x) => `<img class="lo ${side}${x.outline ? ' ol' : ''}" src="${logo(x.src)}" alt="" loading="lazy">`;
+const flag = e => (e.cc ? ` style="background-image:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3)),url(https://flagcdn.com/${e.cc}.svg)"` : '');
 function card(e, list) {
   const st = status(e), locked = isLocked(e), solo = !e.a;
   const A = solo ? null : team(e.lg, e.a), H = solo ? null : team(e.lg, e.h), [ca, ch] = solo ? [] : pairColours(A, H);
@@ -51,9 +53,9 @@ function card(e, list) {
   const label = solo ? f1Label(e) : locked ? `${lgName(e.lg)} · ${t('locked_title')}` : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
   const b = h('button', { class: `card ${st}${locked ? ' locked' : ''}${solo ? ' solo' : ''}`, style: solo ? '' : `--ca:${css(cl)};--ch:${css(cr)}`, title: label, 'aria-label': `${label}. ${t('st_' + st)}` });
   const lg = logo(D.index.leagues[e.lg].logo, 200);
-  let x = solo ? `<span class="half a"></span><span class="half h"></span><img class="lo a" src="${lg}" alt=""><span class="gp"><b>${esc(e.gp)}</b><small>${esc(t('f1_' + e.kind))}</small></span>`
+  let x = solo ? `<span class="half a"></span><span class="half h"${flag(e)}></span><img class="lo a" src="${lg}" alt=""><span class="gp"><b>${esc(e.gp)}</b><small>${esc(t('f1_' + e.kind))}</small></span>`
     : locked ? `<img class="lgmark" src="${lg}" alt=""><span class="locknote">${esc(t('locked_title'))}</span>`
-    : `<span class="half a"></span><span class="half h"></span><img class="lo a" src="${teamLogo(L, cl)}" alt="" loading="lazy"><img class="lo h" src="${teamLogo(R, cr)}" alt="" loading="lazy">`;
+    : `<span class="half a"></span><span class="half h"></span>${img('a', logoFor(L, cl))}${img('h', logoFor(R, cr))}`;
   if (S.watched[e.id]) x += '<span class="badge w" aria-hidden="true">✓</span>';
   if (st !== 'play') x += `<span class="badge s" aria-hidden="true">${{ link: '↗', none: '⊘', pending: '…' }[st]}</span>`;
   b.innerHTML = x;

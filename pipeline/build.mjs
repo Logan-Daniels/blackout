@@ -11,7 +11,7 @@ import * as yt from './lib/youtube.mjs';
 import * as espn from './lib/espn.mjs';
 import * as f1 from './lib/f1.mjs';
 import { detail } from './lib/detail.mjs';
-import { palette } from './lib/palette.mjs';
+import { palette, profile } from './lib/palette.mjs';
 import { aliasIndex, findTeams, titleDate, pickEvent } from './lib/match.mjs';
 import { fitTau, estimate24, DEFAULT_TAU } from './lib/rank.mjs';
 import { readJSON, writeJSON, dateInTZ, addDays, hoursBetween } from './lib/util.mjs';
@@ -40,7 +40,10 @@ if (!state.teamsAt || hoursBetween(state.teamsAt, nowIso) > 24 || ESPN.some(l =>
 state.pal ||= {};
 for (const lg of ESPN) for (const [id, t] of Object.entries(teams[lg] || {})) {
   const k = `${lg}:${id}`;
-  if (state.pal[k]?.l !== t.l || !state.pal[k]?.p) state.pal[k] = { l: t.l, p: await palette(t) };
+  const c = state.pal[k];
+  if (c?.l !== t.l || !c?.p) state.pal[k] = { l: t.l, p: await palette(t) };
+  // what each logo version is made of, so the page can keep logos from blending into their half
+  if (!state.pal[k].lp || state.pal[k].ld !== t.ld) Object.assign(state.pal[k], { ld: t.ld, lp: { d: await profile(t.l), k: await profile(t.ld) } });
 }
 const idx = Object.fromEntries(ESPN.map(lg => [lg, aliasIndex(Object.values(teams[lg] || {}), LEAGUES[lg].aliases, LEAGUES[lg].sport === 'soccer')]));
 
@@ -184,7 +187,7 @@ for (const vid of Object.values(state.videos)) {
 const leagues = Object.fromEntries(ACTIVE.map(k => { const L = LEAGUES[k]; return [k, { sp: L.sport, n: L.names, s: L.short, c: L.color, logo: L.logo || `/i/teamlogos/leagues/500/${k}.png` }]; }));
 const sources = Object.fromEntries(SOURCES.map(s => [s.id, { n: s.name, l: s.lang, p: s.prio, k: s.kind, ...(s.si ? { si: 1 } : {}), av: state.channels[s.handle]?.avatar || null }]));
 const slim = Object.fromEntries(Object.entries(teams).filter(([k]) => ACTIVE.includes(k)).map(([k, ts]) =>
-  [k, Object.fromEntries(Object.entries(ts).map(([id, t]) => [id, { n: t.n, s: t.s, a: t.a, c: t.c, c2: t.c2, p: state.pal[`${k}:${id}`]?.p || [t.c || '8a93a3'], l: t.l, ld: t.ld }]))]));
+  [k, Object.fromEntries(Object.entries(ts).map(([id, t]) => [id, { n: t.n, s: t.s, a: t.a, c: t.c, c2: t.c2, p: state.pal[`${k}:${id}`]?.p || [t.c || '8a93a3'], lp: state.pal[`${k}:${id}`]?.lp, l: t.l, ld: t.ld }]))]));
 writeJSON(path.join(OUT, 'teams.json'), slim);
 writeJSON(path.join(OUT, 'index.json'), { v: 1, generated: nowIso, leagues, sources,
   days: [...allDays].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, n]) => ({ d, n })) });

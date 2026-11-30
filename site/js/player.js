@@ -40,8 +40,9 @@ function show(e) {
   const [ca, ch] = solo ? ['1b1d24', 'e10600'] : pairColours(A, H);
   const [L, R, cl, cr] = soc ? [H, A, ch, ca] : [A, H, ca, ch]; // left and right halves of the background
   m.style.setProperty('--ca', '#' + cl); m.style.setProperty('--ch', '#' + cr);
+  const flagBg = solo && e.cc ? ` style="background:linear-gradient(rgba(5,7,11,.5),rgba(5,7,11,.5)),url(https://flagcdn.com/${e.cc}.svg) center/cover"` : '';
   const sub = [lgName(e.lg), fmtDay(e.day), locked ? '' : e.note, [e.ven, e.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
-  m.innerHTML = `<div class="mbg"><div class="h1">${locked || solo ? '' : `<img src="${logo(L.l, 500)}" alt="">`}</div><div class="h2">${locked || solo ? '' : `<img src="${logo(R.l, 500)}" alt="">`}</div></div>
+  m.innerHTML = `<div class="mbg"><div class="h1">${locked || solo ? '' : `<img src="${logo(L.l, 500)}" alt="">`}</div><div class="h2"${flagBg}>${locked || solo ? '' : `<img src="${logo(R.l, 500)}" alt="">`}</div></div>
     <button class="mclose" aria-label="${esc(t('close'))}">✕</button>
     ${i > 0 ? `<button class="mnav p" aria-label="${esc(t('prev'))}">‹</button>` : ''}${i < list.length - 1 ? `<button class="mnav n" aria-label="${esc(t('next'))}">›</button>` : ''}
     <div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(title)}">

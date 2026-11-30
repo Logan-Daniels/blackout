@@ -5,6 +5,11 @@ import { getJSON, norm } from './util.mjs';
 const API = 'https://api.jolpi.ca/ergast/f1/';
 export const TEAM_COLOURS = { mclaren: 'ff8000', ferrari: 'e8002d', mercedes: '27f4d2', red_bull: '3671c6', aston_martin: '229971', alpine: '0093cc',
   williams: '64c4ff', rb: '6692ff', haas: 'b6babd', sauber: '52e252', audi: 'bb0a30', cadillac: '9ea3a8' };
+// host country -> ISO code, for the flag on F1 cards
+const CC = { Australia: 'au', China: 'cn', Japan: 'jp', Bahrain: 'bh', 'Saudi Arabia': 'sa', USA: 'us', 'United States': 'us', Italy: 'it', Monaco: 'mc', Spain: 'es',
+  Canada: 'ca', Austria: 'at', UK: 'gb', 'United Kingdom': 'gb', Belgium: 'be', Hungary: 'hu', Netherlands: 'nl', Azerbaijan: 'az', Singapore: 'sg', Mexico: 'mx',
+  Brazil: 'br', UAE: 'ae', 'United Arab Emirates': 'ae', Qatar: 'qa', Portugal: 'pt', France: 'fr', Germany: 'de', Turkey: 'tr', Argentina: 'ar',
+  'South Africa': 'za', Thailand: 'th', Korea: 'kr', 'South Korea': 'kr', Malaysia: 'my', Vietnam: 'vn', India: 'in', Russia: 'ru' };
 const KINDS = [['sq', 'SprintQualifying'], ['sq', 'SprintShootout'], ['sprint', 'Sprint'], ['quali', 'Qualifying'], ['race', null]];
 const LEN = { sq: 1, sprint: 1, quali: 1.25, race: 2.5 }; // hours until a session is safely over
 let calendar = null;
@@ -19,7 +24,7 @@ export async function sessions(season) {
       if (out.some(x => x.id === `f1-${season}-${r.round}-${kind}`)) continue;
       const t = `${s.date}T${s.time || '12:00:00Z'}`;
       out.push({ id: `f1-${season}-${r.round}-${kind}`, lg: 'f1', day: s.date, t, kind, gp: name, round: +r.round, ven: r.Circuit.circuitName,
-        city: r.Circuit.Location.locality, country: r.Circuit.Location.country, done: Date.now() > new Date(t).getTime() + LEN[kind] * 3.6e6 });
+        city: r.Circuit.Location.locality, country: r.Circuit.Location.country, cc: CC[r.Circuit.Location.country] || null, done: Date.now() > new Date(t).getTime() + LEN[kind] * 3.6e6 });
     }
   }
   return out;

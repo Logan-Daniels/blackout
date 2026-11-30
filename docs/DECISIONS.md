@@ -35,3 +35,7 @@
 **Thumbnails can spoil.** Several soccer broadcasters put the scoreline in the video thumbnail, which YouTube shows until playback starts (and indefinitely where autoplay is blocked, as on many phones). The player now sits under an opaque BLACKOUT cover until the video is actually playing, for every source, and the pause and end covers are opaque too.
 
 **Refusals are remembered per video, not per channel,** because some channels (the Premier League's own) block some videos and not others.
+
+**Logos that blend in.** For each team the pipeline records what both of ESPN's logo versions (standard and dark-background) are made of, overall and along the outer edge (`profile()` in `pipeline/lib/palette.mjs`). A logo colour counts as blending into a background when their brightness contrast ratio is under 1.9 (the WCAG measure) and they are not far apart in colour, with the edge weighted most because a contrasting outline keeps a logo readable (the Texans). For each matchup the page scores every background and logo combination together, so Liverpool gets its white crest on red rather than red on red. The standard logo is kept unless the other version is clearly better, and when neither stands out the logo gets an added white outline. Logos that already stand out, like the Spurs', Leverkusen's and the Ravens', are left alone.
+
+**F1 cards carry the host country's flag** (from flagcdn.com, by the country Jolpica gives for each circuit) on the red half, darkened slightly so the Grand Prix name stays readable, and on the game view's background.

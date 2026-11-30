@@ -31,15 +31,32 @@ function lab(c) {
 }
 const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
 const greyish = h => { const c = rgb(h); return Math.max(...c) - Math.min(...c) < 34; };
+// how much of a logo would blend into a background: its outer edge counts most, since an edge that
+// stands out keeps the logo readable (the Texans' white outline) even when its insides match
+function blend(pr, bg) {
+  if (!pr) return 0.35;
+  // a colour blends in when it is close in brightness (WCAG contrast ratio) and not far in colour;
+  // red on a lighter red is distinct in colour terms but still hard to see
+  const bl = lum(bg), close = c => { const l = lum(c), r = (Math.max(l, bl) + 0.05) / (Math.min(l, bl) + 0.05); return r < 1.9 && dE(c, bg) < 55; };
+  const sim = list => list.reduce((t, [h, f]) => t + (close(rgb(h)) ? f : 0), 0);
+  return 0.7 * sim(pr.e?.length ? pr.e : pr.a) + 0.3 * sim(pr.a);
+}
+// the better of the team's two logo versions on this background (the standard one unless the other
+// is clearly better, as with Liverpool's white crest on red), plus an added white outline if neither works
+export function logoFor(T, bgHex) {
+  const bg = tinted(bgHex), opts = [[T.l, T.lp?.d, 0], [T.ld, T.lp?.k, 0.08]].filter(o => o[0]);
+  let best = null;
+  for (const [src, pr, bias] of opts) { const b = blend(pr, bg); if (!best || b + bias < best.b + best.bias) best = { src, b, bias }; }
+  return best ? { src: best.src, b: best.b, outline: best.b > 0.5 } : { src: null, b: 0, outline: false };
+}
 export function pairColours(A, B) {
   const pa = A.p?.length ? A.p : [A.c || '8a93a3'], pb = B.p?.length ? B.p : [B.c || '8a93a3'];
   let best = null;
   pa.forEach((a, i) => pb.forEach((b, j) => {
-    const s = Math.min(dE(tinted(a), tinted(b)), 38) - 8 * (i + j) - 12 * (greyish(a) + greyish(b));
+    const s = Math.min(dE(tinted(a), tinted(b)), 38) - 8 * (i + j) - 12 * (greyish(a) + greyish(b)) - 28 * (logoFor(A, a).b + logoFor(B, b).b);
     if (!best || s > best[0]) best = [s, a, b];
   }));
   return [best[1], best[2]];
 }
 export const css = h => '#' + tinted(h).map(v => v.toString(16).padStart(2, '0')).join('');
-export const darkBg = h => lum(tinted(h)) < 0.2;
-export const teamLogo = (T, bg, w = 200) => logo(darkBg(bg) && T.ld ? T.ld : T.l, w);
+export const teamLogo = (T, bg, w = 200) => logo(logoFor(T, bg).src, w);
