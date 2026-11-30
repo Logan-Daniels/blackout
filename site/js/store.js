@@ -23,6 +23,6 @@ export const modeOf = lg => S.show[lg] || 'all';
 export function showsEvent(e) {
   const m = modeOf(e.lg);
   if (m === 'none') return false;
-  if (m === 'some') { const ts = S.teams[e.lg] || []; return ts.includes(e.a) || ts.includes(e.h); }
+  if (m === 'some') { const ts = S.teams[e.lg] || []; return e.a ? ts.includes(e.a) || ts.includes(e.h) : ts.includes(e.kind); } // F1: session types
   return true;
 }

@@ -6,6 +6,11 @@ import { t, lang, region, detectRegion, LANGS, REGIONS } from './i18n.js';
 import { h, esc, norm } from './util.js';
 
 let done = null, sel = null, query = '';
+// what "Some" picks from: teams in most leagues, session types in F1 (which has no teams)
+const SESSIONS = ['race', 'quali', 'sprint', 'sq'];
+const choices = lg => (D.index.leagues[lg]?.sp === 'motorsport'
+  ? SESSIONS.map(k => [k, { n: t('f1_' + k), l: D.index.leagues[lg].logo }])
+  : Object.entries(D.teams[lg] || {}).sort((a, b) => a[1].n.localeCompare(b[1].n)));
 const P = () => document.getElementById('settings');
 const lgName = lg => D.index.leagues[lg].n[lang()] || D.index.leagues[lg].n.en;
 export function openSettings(onDone) {
@@ -42,7 +47,7 @@ function rows(box) {
     const s = h('select', { class: 'mode ' + m, 'aria-label': lgName(lg) });
     for (const v of ['all', 'some', 'none']) s.append(h('option', { value: v, selected: v === m }, esc(t('m_' + v))));
     s.onchange = () => { S.show[lg] = s.value; if (s.value === 'some') { sel = lg; query = ''; } save(); draw(); };
-    r.append(s, !Object.keys(D.teams[lg] || {}).length ? h('span') : h('button', { class: 'chev', 'aria-label': t('teams'), title: t('teams'), on: { click: () => { sel = lg; query = ''; draw(); } } }, '›'));
+    r.append(s, !choices(lg).length ? h('span') : h('button', { class: 'chev', 'aria-label': t('teams'), title: t('teams'), on: { click: () => { sel = lg; query = ''; draw(); } } }, '›'));
     drag(r.querySelector('.grip'), r);
     box.append(r);
   }
@@ -66,12 +71,12 @@ function drag(grip, row) {
 
 function picker(box) {
   if (!sel || !D.index.leagues[sel]) return;
-  const teams = Object.entries(D.teams[sel] || {}).sort((a, b) => a[1].n.localeCompare(b[1].n));
+  const teams = choices(sel), byId = Object.fromEntries(teams);
   const chosen = S.teams[sel] || [];
   const wrap = h('div', { class: 'picker' }), tc = h('div', { class: 'tc' });
   tc.append(h('strong', {}, esc(D.index.leagues[sel].s[lang()] || D.index.leagues[sel].s.en)));
   for (const id of chosen) {
-    const T = D.teams[sel][id]; if (!T) continue;
+    const T = byId[id]; if (!T) continue;
     const c = h('span', { class: 'tchip' }, `<img src="${logo(T.l, 44)}" alt="">${esc(T.n)}`);
     c.append(h('button', { 'aria-label': `${t('remove')} ${T.n}`, on: { click: () => toggle(id) } }, '✕'));
     tc.append(c);

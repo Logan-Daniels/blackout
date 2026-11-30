@@ -41,3 +41,5 @@
 **F1 cards carry the host country's flag** (from flagcdn.com, by the country Jolpica gives for each circuit) on the red half, darkened slightly so the Grand Prix name stays readable, and on the game view's background.
 
 **Hidden matchups are opt-in.** At Logan's request, playoff and knockout matchups show normally by default; a Spoilers setting hides them until revealed, for visitors who want to be strict about earlier rounds.
+
+**F1 sessions work like teams.** In Settings, F1 has the same All / Some / None choice as other leagues; "Some" picks session types (race, qualifying, sprint, sprint qualifying) instead of teams.
