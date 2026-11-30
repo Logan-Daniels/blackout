@@ -58,3 +58,20 @@ export function chapters(desc) {
   }
   return out;
 }
+
+// every item of a playlist (some broadcasters list oldest first, so no early stop)
+export async function playlistAll(id, maxPages = 12) {
+  const out = []; let token;
+  for (let p = 0; p < maxPages; p++) {
+    const d = await yt('playlistItems', { part: 'snippet,contentDetails', playlistId: id, maxResults: 50, pageToken: token });
+    for (const it of d.items) if (it.contentDetails.videoPublishedAt) out.push({ id: it.contentDetails.videoId, title: it.snippet.title, pub: it.contentDetails.videoPublishedAt });
+    token = d.nextPageToken; if (!token) break;
+  }
+  return out.sort((a, b) => (a.pub < b.pub ? 1 : -1));
+}
+// item counts for up to 50 playlists in one call, so unchanged playlists cost almost nothing
+export async function playlistCounts(ids) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 50) for (const p of (await yt('playlists', { part: 'contentDetails', id: ids.slice(i, i + 50).join(','), maxResults: 50 })).items) out[p.id] = p.contentDetails.itemCount;
+  return out;
+}

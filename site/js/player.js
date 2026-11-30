@@ -34,12 +34,14 @@ function show(e) {
   destroy(); cur = e;
   const solo = !e.a, m = M(), locked = isLocked(e);
   const A = solo ? { c: '1b1d24', n: '', l: null } : team(e.lg, e.a), H = solo ? { c: 'e10600', n: '', l: null } : team(e.lg, e.h);
-  const title = solo ? `${e.gp} · ${t('f1_' + e.kind)}` : locked ? t('locked_title') : `${A.n} @ ${H.n}`;
+  const soc = D.index.leagues[e.lg].sp === 'soccer';
+  const title = solo ? `${e.gp} · ${t('f1_' + e.kind)}` : locked ? t('locked_title') : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
   m.hidden = false; document.body.style.overflow = 'hidden';
   const [ca, ch] = solo ? ['1b1d24', 'e10600'] : pairColours(A, H);
-  m.style.setProperty('--ca', '#' + ca); m.style.setProperty('--ch', '#' + ch);
+  const [L, R, cl, cr] = soc ? [H, A, ch, ca] : [A, H, ca, ch]; // left and right halves of the background
+  m.style.setProperty('--ca', '#' + cl); m.style.setProperty('--ch', '#' + cr);
   const sub = [lgName(e.lg), fmtDay(e.day), locked ? '' : e.note, [e.ven, e.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
-  m.innerHTML = `<div class="mbg"><div class="h1">${locked || solo ? '' : `<img src="${logo(A.l, 500)}" alt="">`}</div><div class="h2">${locked || solo ? '' : `<img src="${logo(H.l, 500)}" alt="">`}</div></div>
+  m.innerHTML = `<div class="mbg"><div class="h1">${locked || solo ? '' : `<img src="${logo(L.l, 500)}" alt="">`}</div><div class="h2">${locked || solo ? '' : `<img src="${logo(R.l, 500)}" alt="">`}</div></div>
     <button class="mclose" aria-label="${esc(t('close'))}">✕</button>
     ${i > 0 ? `<button class="mnav p" aria-label="${esc(t('prev'))}">‹</button>` : ''}${i < list.length - 1 ? `<button class="mnav n" aria-label="${esc(t('next'))}">›</button>` : ''}
     <div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -95,17 +97,24 @@ async function play(k) {
   if (D.index.sources[o.s]?.si) box.append(h('div', { class: 'mask' }));
   try { await loadYT(); } catch { box.dataset.err = "api"; return note(box, "cant", o); }
   if (cur !== null && opts[oi] !== o) return; // switched away while loading
+  // YouTube's thumbnail and title show until playback starts, and some broadcasters put the score in
+  // the thumbnail, so our own cover sits on top until the video is actually playing
+  const start = h('div', { class: 'cover full start' }, `<div><button class="btn play">▶ ${esc(t('play'))}</button></div>`);
+  start.querySelector('.play').onclick = () => player?.playVideo();
+  box.append(start);
   player = new YT.Player(holder, {
     host: 'https://www.youtube-nocookie.com', videoId: o.v, width: '100%', height: '100%',
     playerVars: { autoplay: 1, rel: 0, playsinline: 1, iv_load_policy: 3, origin: location.origin, ...(o.st ? { start: o.st } : {}), ...(o.en ? { end: o.en } : {}) },
     events: {
-      onError: ev => { box.dataset.err = ev.data; if (ev.data === 101 || ev.data === 150) { S.noembed[o.s] = Date.now(); save(); } const n = opts.findIndex((x, j) => j > oi && x.e); if (n >= 0) play(n); else { destroy(); note(box, 'cant', o); } },
+      onError: ev => { box.dataset.err = ev.data; if (ev.data === 101 || ev.data === 150) { S.noembed[o.v] = Date.now(); save(); } const n = opts.findIndex((x, j) => j > oi && x.e); if (n >= 0) play(n); else { destroy(); note(box, 'cant', o); } },
       onStateChange: ev => cover(box, ev.data, o),
     },
   });
 }
 
 function cover(box, state, o) {
+  if (state === 1) box.querySelector('.cover.start')?.remove();
+  if (box.querySelector('.cover.start')) return; // still waiting for the first play
   box.querySelector('.cover')?.remove();
   if (state !== 0 && state !== 2) return;
   const end = state === 0, c = h('div', { class: 'cover' + (end ? ' full' : '') });

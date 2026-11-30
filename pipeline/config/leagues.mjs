@@ -1,6 +1,9 @@
 // Every competition the site knows about. `active` ones are built on each run.
 // names/short are shown in the interface (en, Québec fr, Latin American es).
 // aliases add extra spellings for title matching, keyed by ESPN team abbreviation.
+// soccer competitions all come from ESPN; tz decides which day "today" is for the refresh window
+const soccer = (espn, tz, names, short, logo) => ({ sport: 'soccer', espn: 'soccer/' + espn, tz, color: '#3d195b', active: true, names, short, logo, aliases: {} });
+const same = x => ({ en: x, fr: x, es: x });
 export const LEAGUES = {
   nba: {
     sport: 'basketball', espn: 'basketball/nba', tz: 'America/New_York', color: '#1d428a', active: true,
@@ -30,6 +33,16 @@ export const LEAGUES = {
     sport: 'motorsport', espn: null, tz: 'UTC', color: '#e10600', active: true,
     names: { en: 'Formula 1', fr: 'Formule 1', es: 'Fórmula 1' }, short: { en: 'F1', fr: 'F1', es: 'F1' }, aliases: {},
   },
+  epl: soccer('eng.1', 'Europe/London', same('Premier League'), same('Premier League'), '/i/leaguelogos/soccer/500/23.png'),
+  ucl: soccer('uefa.champions', 'Europe/London', { en: 'UEFA Champions League', fr: 'Ligue des champions de l’UEFA', es: 'UEFA Champions League' }, { en: 'Champions League', fr: 'Ligue des champions', es: 'Champions League' }, '/i/leaguelogos/soccer/500/2.png'),
+  uel: soccer('uefa.europa', 'Europe/London', { en: 'UEFA Europa League', fr: 'Ligue Europa de l’UEFA', es: 'UEFA Europa League' }, { en: 'Europa League', fr: 'Ligue Europa', es: 'Europa League' }, '/i/leaguelogos/soccer/500/2310.png'),
+  uecl: soccer('uefa.europa.conf', 'Europe/London', { en: 'UEFA Conference League', fr: 'Ligue Conférence de l’UEFA', es: 'UEFA Conference League' }, { en: 'Conference League', fr: 'Ligue Conférence', es: 'Conference League' }, '/i/leaguelogos/soccer/500/20296.png'),
+  laliga: soccer('esp.1', 'Europe/Madrid', same('LaLiga'), same('LaLiga'), '/i/leaguelogos/soccer/500/15.png'),
+  bundesliga: soccer('ger.1', 'Europe/Berlin', same('Bundesliga'), same('Bundesliga'), '/i/leaguelogos/soccer/500/10.png'),
+  seriea: soccer('ita.1', 'Europe/Rome', same('Serie A'), same('Serie A'), '/i/leaguelogos/soccer/500/12.png'),
+  ligue1: soccer('fra.1', 'Europe/Paris', same('Ligue 1'), same('Ligue 1'), '/i/leaguelogos/soccer/500/9.png'),
+  mls: soccer('usa.1', 'America/New_York', same('Major League Soccer'), same('MLS'), '/i/leaguelogos/soccer/500/19.png'),
+  uwcl: soccer('uefa.wchampions', 'Europe/London', { en: "UEFA Women's Champions League", fr: 'Ligue des champions féminine de l’UEFA', es: 'UEFA Champions League Femenina' }, { en: "Women's Champions League", fr: 'Ligue des champions féminine', es: 'Champions League Femenina' }, '/i/leaguelogos/soccer/500/2408.png'),
   // Next in line (phase 1b): data and channels exist, highlight sources still to confirm.
   wnba: { sport: 'basketball', espn: 'basketball/wnba', tz: 'America/New_York', color: '#ff6f00', active: false,
     names: { en: "Women's National Basketball Association", fr: 'WNBA', es: 'WNBA' }, short: { en: 'WNBA', fr: 'WNBA', es: 'WNBA' }, aliases: {} },

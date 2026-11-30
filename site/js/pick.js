@@ -6,8 +6,9 @@ import { D } from './data.js';
 import { region, lang, t } from './i18n.js';
 import { S, isRevealed } from './store.js';
 const WEEK = 7 * 864e5;
-// a channel that refused to play here (YouTube error 150) is treated as link-only for a week
-const learned = x => (S.noembed[x.s] && Date.now() - S.noembed[x.s] < WEEK && x.e ? { ...x, e: 0 } : x);
+// a video that refused to play here (YouTube error 150) is treated as link-only for a week; per video,
+// because some channels (the Premier League's own) block some videos and not others
+const learned = x => (S.noembed[x.v] && Date.now() - S.noembed[x.v] < WEEK && x.e ? { ...x, e: 0 } : x);
 export function inRegion(x) {
   const R = region();
   if (R === 'XX') return !x.r && !x.b;

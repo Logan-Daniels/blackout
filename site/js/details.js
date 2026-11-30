@@ -1,7 +1,7 @@
 // The results part of the game view, tailored to the sport. Starting lineups (baseball) and the
 // starting grid (F1) appear before the reveal because they don't give the result away; scores,
 // box scores, goals, scoring plays, pitching lines and classifications wait for it.
-import { D, team, logo } from './data.js';
+import { D, team, logo, pairColours } from './data.js';
 import { t } from './i18n.js';
 import { finNote } from './pick.js';
 import { esc } from './util.js';
@@ -26,7 +26,10 @@ export async function renderDetails(e, revealed, el) {
   if (el.dataset.for !== e.id) return; // the visitor moved to another game while this loaded
   const sp = sportOf(e), parts = [];
   if (sp === 'motorsport') parts.push(...f1(e, d, revealed));
-  else {
+  else if (sp === 'soccer') {
+    if (revealed && Number.isFinite(e.sc?.[0])) parts.push(scoreline(e, null));
+    parts.push(...soccer(e, d, revealed, ...pairColours(team(e.lg, e.a), team(e.lg, e.h))));
+  } else {
     if (revealed && Number.isFinite(e.sc?.[0])) parts.push(scoreline(e, d));
     if (sp === 'baseball' && d?.lineup?.some(x => x.length)) parts.push(lineups(e, d));
     if (revealed && d) parts.push(...({ basketball, hockey, football, baseball }[sp]?.(e, d) || []));
@@ -35,9 +38,10 @@ export async function renderDetails(e, revealed, el) {
 }
 
 function scoreline(e, d) {
-  const A = team(e.lg, e.a), H = team(e.lg, e.h), [p, q] = e.sc, note = finNote(e);
-  let x = `<div class="score"><span class="${p < q ? 'lose' : ''}"><img src="${logo(A.l, 76)}" alt="">${esc(A.s)} ${p}</span>
-    <span class="${q < p ? 'lose' : ''}"><img src="${logo(H.l, 76)}" alt="">${esc(H.s)} ${q}</span><span class="note">${esc([t('final'), note].filter(Boolean).join(' · '))}</span></div>`;
+  const A = team(e.lg, e.a), H = team(e.lg, e.h), [p, q] = e.sc;
+  const note = sportOf(e) === 'soccer' ? [/AET/i.test(e.fin) ? t('aet') : '', e.so ? `${t('pens')} ${e.so[0]}-${e.so[1]}` : ''].filter(Boolean).join(' · ') : finNote(e);
+  const one = (T, me, them) => `<span class="${me < them ? 'lose' : ''}"><img src="${logo(T.l, 76)}" alt="">${esc(T.s)} ${me}</span>`;
+  let x = `<div class="score">${sportOf(e) === 'soccer' ? one(H, q, p) + one(A, p, q) : one(A, p, q) + one(H, q, p)}<span class="note">${esc([sportOf(e) === 'soccer' ? t('ft') : t('final'), note].filter(Boolean).join(' · '))}</span></div>`;
   const n = Math.max(d?.ls?.[0]?.length || 0, d?.ls?.[1]?.length || 0);
   if (n) {
     const bb = sportOf(e) === 'baseball' && d.rhe;
@@ -106,5 +110,49 @@ function f1(e, d, revealed) {
         d.res.map(r => tr([/^\d+$/.test(r[7]) ? r[7] : esc(r[7]), drv(r), esc(r[3]), esc(r[5]), r[6] || '', start[r[1]] ?? ''])))));
     }
   }
+  return out;
+}
+
+// Soccer: a pitch with both starting XIs in their formations (announced before kickoff, so shown
+// before the reveal), then goals, red cards, substitutions and team stats after it.
+const DEPTH = p => (/^G/.test(p) ? 0 : /^(LB|RB|CD|CB|LWB|RWB|SW|D)/.test(p) ? 1 : /^DM/.test(p) ? 2 : /^(LM|RM|CM|M)/.test(p) ? 3 : /^(AM|LW|RW)/.test(p) ? 4 : 5);
+const SIDE = p => (/^L/.test(p) ? -1 : /^R/.test(p) ? 1 : /-L$/.test(p) ? -0.5 : /-R$/.test(p) ? 0.5 : 0);
+function lines(xi, fm) {
+  const gk = xi.filter(p => DEPTH(p.pos) === 0).slice(0, 1), rest = xi.filter(p => DEPTH(p.pos) !== 0).sort((a, b) => DEPTH(a.pos) - DEPTH(b.pos) || SIDE(a.pos) - SIDE(b.pos));
+  let counts = String(fm || '').split('-').map(Number).filter(Boolean);
+  if (counts.reduce((a, b) => a + b, 0) !== rest.length) { counts = []; for (const p of rest) { const d = DEPTH(p.pos); if (!counts.length || DEPTH(rest[counts.reduce((a, b) => a + b, 0) - 1].pos) !== d) counts.push(1); else counts[counts.length - 1]++; } }
+  const out = [gk]; let i = 0;
+  for (const c of counts) { out.push(rest.slice(i, i + c).sort((a, b) => SIDE(a.pos) - SIDE(b.pos))); i += c; }
+  return out;
+}
+function pitch(e, d, ca, ch) {
+  const W = 320, H = 470, dot = (x, y, p, fill) => `<circle cx="${x}" cy="${y}" r="11" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${y + 3.5}" class="pos">${esc(p.j)}</text><text x="${x}" y="${y + 23}">${esc(sur(p.n.split(' ').length > 1 ? p.n.replace(/^\S+\s/, '') : p.n))}</text>`;
+  let s = `<svg class="pitch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('lineups'))}"><rect width="${W}" height="${H}" rx="10" fill="#2f7d3b"/>`;
+  for (let k = 0; k < 10; k++) if (k % 2) s += `<rect y="${k * H / 10}" width="${W}" height="${H / 10}" fill="rgba(255,255,255,.04)"/>`;
+  s += `<g fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.5"><rect x="10" y="10" width="${W - 20}" height="${H - 20}"/><line x1="10" y1="${H / 2}" x2="${W - 10}" y2="${H / 2}"/><circle cx="${W / 2}" cy="${H / 2}" r="38"/>
+    <rect x="${W / 2 - 80}" y="10" width="160" height="62"/><rect x="${W / 2 - 80}" y="${H - 72}" width="160" height="62"/></g>`;
+  [0, 1].forEach(sd => { // home attacks down from the top, away attacks up from the bottom
+    const ls = lines(d.xi?.[sd] || [], d.fm?.[sd]), n = ls.length, fill = '#' + (sd ? ch : ca);
+    ls.forEach((row, r) => row.forEach((p, k) => {
+      const frac = n > 1 ? r / (n - 1) : 0, y = sd ? 34 + frac * (H / 2 - 62) : H - 34 - frac * (H / 2 - 62);
+      const x0 = W * (k + 1) / (row.length + 1), x = sd ? W - x0 : x0;
+      s += dot(Math.round(x), Math.round(y), p, fill);
+    }));
+  });
+  return s + '</svg>';
+}
+const ICON = { goal: '⚽', pen: '⚽', og: '⚽', red: '🟥', yel: '🟨', pmiss: '✕', sub: '⇄' };
+export function soccer(e, d, revealed, ca, ch) {
+  const out = [];
+  if (d?.xi?.some(x => x.length)) {
+    const A = team(e.lg, e.a), H = team(e.lg, e.h);
+    out.push(box(t('lineups'), `<div class="fmrow"><span>${tlogo(e, 1)}${esc(H.s)} · ${esc(d.fm?.[1] || '')}</span><span>${esc(d.fm?.[0] || '')} · ${esc(A.s)}${tlogo(e, 0)}</span></div>${pitch(e, d, ca, ch)}`));
+  }
+  if (!revealed || !d) return out;
+  const evs = (d.ev || []).filter(x => x.k !== 'sub' && x.k !== 'yel');
+  out.push(box(t('goals_cards'), evs.map(x => `<div class="ev"><span class="tm">${esc(x.m)}</span>${tlogo(e, x.s)}<span>${ICON[x.k]} ${esc(x.p[0] || '')}${x.k === 'goal' && x.p[1] ? ` <small>(${esc(x.p[1])})</small>` : ''}${x.k === 'og' ? ` <span class="tag">${esc(t('og'))}</span>` : x.k === 'pen' ? ' <span class="tag">P</span>' : x.k === 'pmiss' ? ` <span class="tag">${esc(t('pen_missed'))}</span>` : ''}</span></div>`).join('') || '–'));
+  const subs = (d.ev || []).filter(x => x.k === 'sub' || x.k === 'yel');
+  if (subs.length) out.push(box(t('subs_cards'), subs.map(x => `<div class="ev"><span class="tm">${esc(x.m)}</span>${tlogo(e, x.s)}<span>${ICON[x.k]} ${esc(x.p[0] || '')}${x.k === 'sub' && x.p[1] ? ` <small>${esc(t('for'))} ${esc(x.p[1])}</small>` : ''}</span></div>`).join('')));
+  if (d.st?.length) out.push(box(t('match_stats'), table(['', team(e.lg, e.h).s, team(e.lg, e.a).s], d.st.map(([k, a, b]) => tr([esc(t('st_' + k)), k === 'possessionPct' ? `${b}%` : b, k === 'possessionPct' ? `${a}%` : a])))));
   return out;
 }

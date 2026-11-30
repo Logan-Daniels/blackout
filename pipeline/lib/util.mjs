@@ -18,5 +18,6 @@ export function addDays(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setU
 export const dayDiff = (a, b) => Math.round((new Date(a + 'T12:00:00Z') - new Date(b + 'T12:00:00Z')) / 864e5);
 export const hoursBetween = (a, b) => (new Date(b) - new Date(a)) / 3.6e6;
 // lower-case, accents stripped, punctuation to spaces: used for matching team names in titles
-export const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const LETTERS = { 'ø': 'o', 'æ': 'ae', 'œ': 'oe', 'ß': 'ss', 'ł': 'l', 'đ': 'd', 'ı': 'i', 'þ': 'th' }; // letters that don't decompose
+export const norm = s => (s || '').toLowerCase().replace(/[øæœßłđıþ]/g, c => LETTERS[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/&/g, ' and ').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

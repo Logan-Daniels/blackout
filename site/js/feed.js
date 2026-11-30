@@ -8,8 +8,10 @@ import { h, esc, norm } from './util.js';
 export const F = { lg: null, sport: null, team: null }; // the filter bar's temporary narrowing
 let want = 3;                                            // day sections to show
 const ORDER = { play: 0, link: 0, none: 1, pending: 2 }; // link-outs are still watchable, so they rank by views too
+// a team filter follows a soccer club across competitions (ESPN uses the same club id in all of them)
+const teamLeague = lg => F.team.lg === lg || (D.index.leagues[lg]?.sp === 'soccer' && D.index.leagues[F.team.lg]?.sp === 'soccer');
 const leagueOn = lg => D.index.leagues[lg] && modeOf(lg) !== 'none' && (!F.lg || F.lg === lg)
-  && (!F.sport || D.index.leagues[lg].sp === F.sport) && (!F.team || F.team.lg === lg);
+  && (!F.sport || D.index.leagues[lg].sp === F.sport) && (!F.team || teamLeague(lg));
 const passes = e => showsEvent(e) && leagueOn(e.lg) && (!F.team || e.a === F.team.id || e.h === F.team.id);
 const lgName = lg => D.index.leagues[lg].s[lang()] || D.index.leagues[lg].s.en;
 export const refresh = () => { renderFilters(); renderFeed(); };
@@ -44,12 +46,14 @@ const f1Label = e => `${e.gp} · ${t('f1_' + e.kind)}`;
 function card(e, list) {
   const st = status(e), locked = isLocked(e), solo = !e.a;
   const A = solo ? null : team(e.lg, e.a), H = solo ? null : team(e.lg, e.h), [ca, ch] = solo ? [] : pairColours(A, H);
-  const label = solo ? f1Label(e) : locked ? `${lgName(e.lg)} · ${t('locked_title')}` : `${A.n} @ ${H.n}`;
-  const b = h('button', { class: `card ${st}${locked ? ' locked' : ''}${solo ? ' solo' : ''}`, style: solo ? '' : `--ca:${css(ca)};--ch:${css(ch)}`, title: label, 'aria-label': `${label}. ${t('st_' + st)}` });
+  const soc = D.index.leagues[e.lg].sp === 'soccer'; // soccer reads home team first, on the left
+  const [L, R, cl, cr] = soc ? [H, A, ch, ca] : [A, H, ca, ch];
+  const label = solo ? f1Label(e) : locked ? `${lgName(e.lg)} · ${t('locked_title')}` : soc ? `${H.n} ${t('vs')} ${A.n}` : `${A.n} @ ${H.n}`;
+  const b = h('button', { class: `card ${st}${locked ? ' locked' : ''}${solo ? ' solo' : ''}`, style: solo ? '' : `--ca:${css(cl)};--ch:${css(cr)}`, title: label, 'aria-label': `${label}. ${t('st_' + st)}` });
   const lg = logo(D.index.leagues[e.lg].logo, 200);
   let x = solo ? `<span class="half a"></span><span class="half h"></span><img class="lo a" src="${lg}" alt=""><span class="gp"><b>${esc(e.gp)}</b><small>${esc(t('f1_' + e.kind))}</small></span>`
     : locked ? `<img class="lgmark" src="${lg}" alt=""><span class="locknote">${esc(t('locked_title'))}</span>`
-    : `<span class="half a"></span><span class="half h"></span><img class="lo a" src="${teamLogo(A, ca)}" alt="" loading="lazy"><img class="lo h" src="${teamLogo(H, ch)}" alt="" loading="lazy">`;
+    : `<span class="half a"></span><span class="half h"></span><img class="lo a" src="${teamLogo(L, cl)}" alt="" loading="lazy"><img class="lo h" src="${teamLogo(R, cr)}" alt="" loading="lazy">`;
   if (S.watched[e.id]) x += '<span class="badge w" aria-hidden="true">✓</span>';
   if (st !== 'play') x += `<span class="badge s" aria-hidden="true">${{ link: '↗', none: '⊘', pending: '…' }[st]}</span>`;
   b.innerHTML = x;
@@ -82,7 +86,11 @@ function teamSearch(lgs) {
   const draw = () => {
     close(); const q = norm(input.value.trim()); if (!q) return;
     hits = [];
-    for (const lg of lgs) for (const [id, T] of Object.entries(D.teams[lg] || {})) // leagues without teams (F1) have none if (norm(T.n).includes(q) || norm(T.a) === q) hits.push({ lg, id, T });
+    const seen = new Set(); // a soccer club is listed once, though it plays in several competitions
+    for (const lg of lgs) for (const [id, T] of Object.entries(D.teams[lg] || {})) { // F1 has no teams
+      const key = D.index.leagues[lg].sp === 'soccer' ? 's:' + id : lg + ':' + id;
+      if (!seen.has(key) && (norm(T.n).includes(q) || norm(T.a) === q)) { seen.add(key); hits.push({ lg, id, T }); }
+    }
     hits = hits.slice(0, 12); hi = 0; if (!hits.length) return;
     const r = input.getBoundingClientRect();
     drop = h('div', { class: 'drop', style: `top:${r.bottom + 6}px;left:${Math.min(r.left, innerWidth - 260)}px` });

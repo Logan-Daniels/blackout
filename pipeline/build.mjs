@@ -21,6 +21,7 @@ const OUT = path.resolve(arg('out', 'site/data')), PREV = path.resolve(arg('prev
 const NOW = new Date(), nowIso = NOW.toISOString();
 const state = readJSON(path.join(PREV, 'state.json')) || { v: 1, channels: {}, videos: {}, seen: {}, teamsAt: null, curve: {} };
 const fresh = !Object.keys(state.videos).length;
+const RESCAN = fresh || process.argv.includes('--rescan'); // re-read every feed in full (use with a longer --days to backfill)
 const SPAN = fresh ? +arg('backfill', 7) : +arg('days', 3);
 const prevIndex = readJSON(path.join(PREV, 'index.json')) || { days: [] };
 const log = (...a) => console.log(...a);
@@ -28,7 +29,7 @@ const t0 = Date.now();
 const ESPN = ACTIVE.filter(l => LEAGUES[l].espn); // leagues whose schedules and teams come from ESPN
 
 // 1. teams, refreshed daily
-const teams = readJSON(path.join(PREV, 'teams.json')) || {};
+const teams = state.teams ||= {}; // full ESPN team records (the published teams.json is a slimmed copy)
 if (!state.teamsAt || hoursBetween(state.teamsAt, nowIso) > 24 || ESPN.some(l => !teams[l])) {
   for (const lg of ESPN) {
     try { teams[lg] = Object.fromEntries((await espn.teams(lg)).map(t => [t.id, t])); } catch (e) { log('! teams', lg, e.message); }
@@ -41,7 +42,7 @@ for (const lg of ESPN) for (const [id, t] of Object.entries(teams[lg] || {})) {
   const k = `${lg}:${id}`;
   if (state.pal[k]?.l !== t.l || !state.pal[k]?.p) state.pal[k] = { l: t.l, p: await palette(t) };
 }
-const idx = Object.fromEntries(ESPN.map(lg => [lg, aliasIndex(Object.values(teams[lg] || {}), LEAGUES[lg].aliases)]));
+const idx = Object.fromEntries(ESPN.map(lg => [lg, aliasIndex(Object.values(teams[lg] || {}), LEAGUES[lg].aliases, LEAGUES[lg].sport === 'soccer')]));
 
 // 2. final games for the window, starting from the previous files so a failed fetch loses nothing
 const days = {}, byLeague = {};
@@ -68,16 +69,29 @@ for (const day of windowDays) for (const e of Object.values(days[day])) (byLeagu
 
 // 3. new uploads from each official channel, matched to games
 const since = new Date(NOW - (SPAN + 1) * 864e5).toISOString();
-const byHandle = {};
-for (const s of SOURCES) if (s.leagues.some(l => ACTIVE.includes(l))) (byHandle[s.handle] ||= []).push(s);
+// a feed is a channel's uploads (by handle) or one playlist; playlists are re-read only when their
+// item count changes, which one cheap call checks for all of them at once
+const feeds = {};
+for (const s of SOURCES) if (s.leagues.some(l => ACTIVE.includes(l))) (feeds[s.playlist ? 'p:' + s.playlist : s.handle] ||= []).push(s);
+const plIds = Object.keys(feeds).filter(k => k.startsWith('p:')).map(k => k.slice(2));
+const plCount = plIds.length ? await yt.playlistCounts(plIds).catch(e => (log('! playlists', e.message), {})) : {};
+state.plc ||= {};
 const srcFor = (srcs, title) => srcs.find(s => s.include.test(title) && !(s.exclude && s.exclude.test(title)));
 const found = {};
-for (const [handle, srcs] of Object.entries(byHandle)) {
+for (const [feed, srcs] of Object.entries(feeds)) {
   try {
-    const ch = state.channels[handle] ||= await yt.resolveChannel(handle);
-    const from = !fresh && state.seen[handle] ? new Date(Math.max(new Date(since), new Date(state.seen[handle]) - 6 * 3.6e6)).toISOString() : since;
-    const ups = await yt.listUploads(ch.uploads, from, fresh ? 12 : 4);
-    if (ups[0]) state.seen[handle] = ups[0].pub;
+    let ups;
+    if (feed.startsWith('p:')) {
+      const id = feed.slice(2);
+      if (!RESCAN && plCount[id] != null && state.plc[id] === plCount[id]) continue;
+      ups = (await yt.playlistAll(id)).filter(u => u.pub >= since);
+      state.plc[id] = plCount[id];
+    } else {
+      const handle = feed, ch = state.channels[handle] ||= await yt.resolveChannel(handle);
+      const from = !RESCAN && state.seen[handle] ? new Date(Math.max(new Date(since), new Date(state.seen[handle]) - 6 * 3.6e6)).toISOString() : since;
+      ups = await yt.listUploads(ch.uploads, from, RESCAN ? 12 : 4);
+      if (ups[0]) state.seen[handle] = ups[0].pub;
+    }
     const cand = ups.filter(u => !state.videos[u.id] && srcFor(srcs, u.title));
     for (const v of await yt.details(cand.map(c => c.id))) {
       const title = v.snippet.title, src = srcFor(srcs, title);
@@ -99,7 +113,7 @@ for (const [handle, srcs] of Object.entries(byHandle)) {
       state.videos[v.id] = { ...base, ev: ev.id, day: ev.day, ext: src.ext && src.ext.test(title) ? 1 : 0 };
       found[src.id] = (found[src.id] || 0) + 1;
     }
-  } catch (e) { log('! channel', handle, e.message); }
+  } catch (e) { log('! feed', feed, e.message); }
 }
 
 // 4. refresh views and availability for recent videos, and record view snapshots for ranking
@@ -167,7 +181,7 @@ for (const vid of Object.values(state.videos)) {
   if (vid.day < addDays(oldest, -4)) delete vid.snaps;
   if (vid.day < addDays(oldest, -30)) delete vid.views; // YouTube API data is not kept beyond 30 days
 }
-const leagues = Object.fromEntries(ACTIVE.map(k => { const L = LEAGUES[k]; return [k, { sp: L.sport, n: L.names, s: L.short, c: L.color, logo: `/i/teamlogos/leagues/500/${k}.png` }]; }));
+const leagues = Object.fromEntries(ACTIVE.map(k => { const L = LEAGUES[k]; return [k, { sp: L.sport, n: L.names, s: L.short, c: L.color, logo: L.logo || `/i/teamlogos/leagues/500/${k}.png` }]; }));
 const sources = Object.fromEntries(SOURCES.map(s => [s.id, { n: s.name, l: s.lang, p: s.prio, k: s.kind, ...(s.si ? { si: 1 } : {}), av: state.channels[s.handle]?.avatar || null }]));
 const slim = Object.fromEntries(Object.entries(teams).filter(([k]) => ACTIVE.includes(k)).map(([k, ts]) =>
   [k, Object.fromEntries(Object.entries(ts).map(([id, t]) => [id, { n: t.n, s: t.s, a: t.a, c: t.c, c2: t.c2, p: state.pal[`${k}:${id}`]?.p || [t.c || '8a93a3'], l: t.l, ld: t.ld }]))]));

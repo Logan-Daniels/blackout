@@ -37,3 +37,25 @@ UK, from Logan's playlists and the same channels' other playlists (30 November 2
 TNT's playlists list the oldest videos first, so the pipeline must read every page. Titles with the score are fine for embedded videos (the site never shows YouTube's titles and covers the player's title bar), but link-outs to them need the strong World Cup-style spoiler warning.
 
 US and Canada, from the API (playback not testable from the UK): NBC Sports, Premier League (US only, and its titles describe what happened, such as "VAR mars marvelous Arsenal, Manchester City matchup"); CBS Sports Golazo, Champions League, Europa League and Serie A (US only, neutral titles); ESPN FC, LaLiga (US); beIN SPORTS USA, Ligue 1 and others (US and Canada, neutral titles); Bundesliga official (all three, titles describe the game); Serie A official (about half its videos in all three, some scores); MLS official (all three, neutral). No Canadian source for the Premier League or Champions League has turned up yet: DAZN Canada, TSN and LaLiga's own channel had no highlight videos in the uploads checked.
+
+### Soccer sources in use (1 December 2026)
+
+Playback tested from a UK connection; US and Canada not testable from here.
+
+| Competition | Source | Countries | Plays here | Titles |
+|---|---|---|---|---|
+| Premier League | Sky Sports (playlist) | GB | no: link-out with the strong warning | score |
+| Premier League | TNT Sports (playlist, TNT's games) | GB | yes | score |
+| Premier League | Premier League club highlights (playlist) | CA, GB, US | some videos | score |
+| Champions League | TNT Sports (playlist) | GB | yes | score |
+| Champions League, Europa, Conference | CBS Sports Golazo | US | not testable | neutral |
+| Europa and Conference League | TNT Sports (playlist; British clubs and some others) | GB | yes | score |
+| Serie A | Serie A (English, @SerieA) | CA, GB, US | yes | score |
+| Serie A | TNT Sports (playlist), DAZN | GB; CA and GB | yes | score; neutral |
+| Bundesliga | Bundesliga (@bundesliga) | CA, GB, US | yes | describes the game |
+| Bundesliga, Serie A | DAZN (@daznfootball) | CA (Serie A also GB) | yes | neutral |
+| LaLiga, Bundesliga | ESPN FC | US | not testable | neutral |
+| Ligue 1 | beIN SPORTS USA (some matches) | CA, US | not testable | neutral |
+| MLS | MLS (@MLS) | CA, GB, US | no, error 150: link-out | neutral |
+
+Not used: NBC Sports (no per-match Premier League highlights any more, only round-ups and analysis), Ligue 1's own channel (matchday round-ups only), TUDN (Liga MX shorts). Still missing: a Canadian source for the Premier League, Champions League and LaLiga, any UK source for LaLiga and Ligue 1, and a Women's Champions League source (DAZN is configured but posted none in the days checked). Seven-day test: every NBA, NHL, NFL, Premier League, Serie A and MLS game had highlights, as did 17 of 18 Champions League games; the Europa and Conference League gaps are games no source posted.

@@ -41,6 +41,19 @@ export async function detail(e) {
       return g.athletes.filter(a => a.starter && a.batOrder).sort((a, b) => a.batOrder - b.batOrder).map(a => ({ o: a.batOrder, n: a.athlete.shortName, pos: a.position?.abbreviation || a.athlete.position?.abbreviation || '' })); });
     out.pit = players.map(p => { const g = group(p, 'pitching'); return g ? g.athletes.map(a => ({ n: a.athlete.shortName, ip: col(g, a, 'IP'), h: num(col(g, a, 'H')), er: num(col(g, a, 'ER')),
       bb: num(col(g, a, 'BB')), k: num(col(g, a, 'K')), d: (a.notes || []).find(x => x.type === 'pitchingDecision')?.text || '' })) : []; });
+  } else if (L.sport === 'soccer') {
+    // starting XIs with formations (shown before the reveal), then goals, cards, substitutions and team stats
+    const rost = [...(s.rosters || [])].sort((a, b) => side(a.team?.id) - side(b.team?.id));
+    out.fm = rost.map(r => r.formation || '');
+    out.xi = rost.map(r => (r.roster || []).filter(p => p.starter).map(p => ({ n: p.athlete?.displayName || '', j: p.jersey || '', pos: p.position?.abbreviation || '' })));
+    const kinds = { goal: 'goal', 'own-goal': 'og', 'red-card': 'red', 'yellow-red-card': 'red', 'yellow-card': 'yel', substitution: 'sub' };
+    out.ev = (s.keyEvents || []).map(k => {
+      const ty = k.type?.type || '', kind = /penalty/.test(ty) ? (k.scoringPlay ? 'pen' : 'pmiss') : kinds[ty];
+      return kind ? { m: k.clock?.displayValue || '', s: side(k.team?.id), k: kind, p: (k.participants || []).map(x => x.athlete?.displayName).filter(Boolean) } : null;
+    }).filter(Boolean);
+    const want = ['possessionPct', 'totalShots', 'shotsOnTarget', 'wonCorners', 'foulsCommitted', 'yellowCards', 'redCards', 'offsides', 'saves'];
+    const ts = [...(s.boxscore?.teams || [])].sort((a, b) => side(a.team.id) - side(b.team.id)).map(t => Object.fromEntries((t.statistics || []).map(x => [x.name, x.displayValue])));
+    out.st = ts.length === 2 ? want.filter(k => ts[0][k] != null).map(k => [k, ts[0][k], ts[1][k]]) : [];
   }
   return out;
 }

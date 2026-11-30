@@ -2,7 +2,17 @@
 // read a date from the title if there is one, and pick the game between those teams that
 // started before the video was published (within four days).
 import { norm, dayDiff } from './util.mjs';
-export function aliasIndex(teams, extra = {}) {
+// common English-language names for clubs whose ESPN names differ from how broadcasters write them
+const SOCCER = { 'Tottenham Hotspur': ['Tottenham'], 'Manchester United': ['Man United', 'Manchester Utd'], 'Manchester City': ['Man City'],
+  'Aston Villa': ['Villa'], 'Wolverhampton Wanderers': ['Wolves'], 'Nottingham Forest': ["Nott'm Forest", 'Forest'], 'West Ham United': ['West Ham'],
+  'Brighton & Hove Albion': ['Brighton'], 'Newcastle United': ['Newcastle'], 'Paris Saint-Germain': ['PSG', 'Paris SG'], 'Bayern Munich': ['Bayern München', 'FC Bayern', 'Bayern'],
+  'Internazionale': ['Inter', 'Inter Milan'], 'AC Milan': ['Milan'], 'Atlético Madrid': ['Atletico', 'Atleti'], 'Barcelona': ['Barça', 'FC Barcelona'],
+  'Borussia Dortmund': ['BVB', 'Dortmund'], 'Bayer Leverkusen': ['Leverkusen'], 'Sporting CP': ['Sporting', 'Sporting Lisbon'], 'Club Brugge': ['Brugge'],
+  'PSV Eindhoven': ['PSV'], 'Juventus': ['Juve'], 'RB Leipzig': ['Leipzig'], 'Eintracht Frankfurt': ['Frankfurt'], 'VfB Stuttgart': ['Stuttgart'],
+  'Borussia Mönchengladbach': ['Gladbach', 'Mönchengladbach'], 'Olympique Lyonnais': ['Lyon'], 'Olympique de Marseille': ['Marseille'], 'Real Betis': ['Betis'],
+  'Athletic Club': ['Athletic Bilbao'], 'Hamburg SV': ['Hamburger SV', 'HSV'], 'FC Cologne': ['1. FC Köln', 'Köln'], 'Celta Vigo': ['Celta'], 'Inter Miami CF': ['Inter Miami'] };
+const CLUB = /^(FC|AFC|CF|SC|AC|AS|SS|SSC|US|RC|RCD|CD|UD|SD|CA|SV|VfB|VfL|TSG|FK|NK|SK|1\. ?FC)\s+|\s+(FC|AFC|CF|SC|FK|SK|CFC)$/gi;
+export function aliasIndex(teams, extra = {}, soccer = false) {
   const map = new Map();
   const add = (alias, id) => { const k = norm(alias); if (k.length < 3) return; if (!map.has(k)) map.set(k, new Set()); map.get(k).add(id); };
   const locs = {}; for (const t of teams) locs[norm(t.loc)] = (locs[norm(t.loc)] || 0) + 1;
@@ -10,6 +20,7 @@ export function aliasIndex(teams, extra = {}) {
     add(t.n, t.id); add(t.nm, t.id); add(t.s, t.id);
     if (locs[norm(t.loc)] === 1) add(t.loc, t.id);
     for (const x of extra[t.a] || []) add(x, t.id);
+    if (soccer) { for (const x of SOCCER[t.n] || []) add(x, t.id); for (const x of [t.n, t.nm]) if (x) add(x.replace(CLUB, ''), t.id); }
   }
   // drop anything ambiguous within the league, longest first so "golden knights" wins over "knights"
   return [...map].filter(([, s]) => s.size === 1).map(([k, s]) => [k, [...s][0]]).sort((a, b) => b[0].length - a[0].length);
