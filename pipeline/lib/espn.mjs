@@ -18,10 +18,12 @@ export async function scoreboard(lg, day) {
   return (d.events || []).map(e => {
     const c = e.competitions[0], st = c.status?.type || e.status?.type || {};
     const home = c.competitors.find(x => x.homeAway === 'home'), away = c.competitors.find(x => x.homeAway === 'away');
-    const note = (c.notes || []).map(n => n.headline).filter(Boolean).join(' · ');
+    // ESPN's note is sometimes the outcome ("Paraguay advance 4-3 on penalties", "... on aggregate"), which
+    // would spoil the game, so any note that reads like a result is dropped in favour of the round name
+    const note = (c.notes || []).map(n => n.headline).filter(n => n && !/advance|\bwins?\b|\bwon\b|penalt|aggregate|\bagg\b|\bleads?\b|\bbeat|series (tied|over)|\d+-\d+/i.test(n)).join(' · ');
     const stype = e.season?.type, soccer = LEAGUES[lg].sport === 'soccer', slug = e.season?.slug || '';
     // soccer: knockout rounds (and MLS playoffs) hide the matchup; the league phase and regular seasons do not
-    const knock = soccer ? /round|final|playoff|knockout|qualif/i.test(`${slug} ${note}`) && !/league-phase/i.test(slug) : stype === 3 || KNOCKOUT.test(note);
+    const knock = soccer ? /round|final|playoff|knockout|qualif|place/i.test(`${slug} ${note}`) && !/league-phase/i.test(slug) : stype === 3 || KNOCKOUT.test(note);
     const so = soccer ? [away?.shootoutScore, home?.shootoutScore] : null;
     return {
       id: `${lg}-${e.id}`, lg, day, t: e.date, st: st.name, done: !!st.completed && !/POSTPONED|CANCELED|CANCELLED|SUSPENDED/.test(st.name || ''),

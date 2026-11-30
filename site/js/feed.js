@@ -4,8 +4,9 @@ import { t, fmtDay, relDay, lang } from './i18n.js';
 import { status } from './pick.js';
 import { openGame } from './player.js';
 import { h, esc, norm } from './util.js';
+import { tournamentEvents, renderGroups, renderBracket } from './tournament.js';
 
-export const F = { lg: null, sport: null, team: null }; // the filter bar's temporary narrowing
+export const F = { lg: null, sport: null, team: null, view: 'matches' }; // the filter bar's temporary narrowing
 let want = 3;                                            // day sections to show
 const ORDER = { play: 0, link: 0, none: 1, pending: 2 }; // link-outs are still watchable, so they rank by views too
 // a team filter follows a soccer club across competitions (ESPN uses the same club id in all of them)
@@ -18,6 +19,19 @@ export const refresh = () => { renderFilters(); renderFeed(); };
 
 export async function renderFeed() {
   const root = document.getElementById('feed');
+  let extra = null;
+  // a tournament (the World Cup) can also be seen as group tables or as its bracket
+  if (F.lg && D.index.leagues[F.lg]?.arch) {
+    const bar = h('div', { class: 'views' });
+    for (const v of ['matches', 'groups', 'bracket']) bar.append(h('button', { class: 'opt' + (F.view === v ? ' on' : ''), on: { click: () => { F.view = v; renderFeed(); } } }, esc(t('view_' + v))));
+    if (F.view !== 'matches') {
+      const evs = await tournamentEvents(F.lg);
+      root.innerHTML = ''; root.setAttribute('aria-busy', 'false'); root.append(bar);
+      (F.view === 'groups' ? renderGroups : renderBracket)(root, evs, renderFeed);
+      return;
+    }
+    extra = bar;
+  }
   const days = D.index.days.filter(d => Object.keys(d.n).some(leagueOn));
   const out = []; let i = 0;
   while (out.length < want && i < days.length) {
@@ -26,6 +40,7 @@ export async function renderFeed() {
     batch.forEach((d, k) => { const evs = lists[k].filter(passes); if (evs.length) out.push([d.d, evs]); });
   }
   root.innerHTML = ''; root.setAttribute('aria-busy', 'false');
+  if (extra) root.append(extra);
   for (const [d, evs] of out.slice(0, want)) root.append(daySection(d, evs));
   if (!out.length) root.append(h('p', { class: 'empty' }, esc(t('empty'))));
   if (out.length > want || i < days.length) root.append(h('button', { class: 'more', on: { click: () => { want += 3; renderFeed(); } } }, esc(t('show_earlier'))));
@@ -68,11 +83,11 @@ export function renderFilters() {
   const chip = (label, on, fn, img) => h('button', { class: 'chip' + (on ? ' on' : ''), on: { click: fn } }, (img ? `<img src="${img}" alt="">` : '') + esc(label));
   bar.append(chip(t('all'), !F.lg && !F.sport && !F.team, () => { F.lg = F.sport = F.team = null; refresh(); }));
   const recent = new Set(D.index.days.slice(0, 14).flatMap(d => Object.keys(d.n))); // hide leagues in their off-season
-  const lgs = S.order.filter(lg => D.index.leagues[lg] && modeOf(lg) !== 'none' && recent.has(lg)), sports = {};
+  const lgs = S.order.filter(lg => D.index.leagues[lg] && modeOf(lg) !== 'none' && (recent.has(lg) || D.index.leagues[lg].pin)), sports = {};
   for (const lg of lgs) (sports[D.index.leagues[lg].sp] ||= []).push(lg);
   for (const [sp, ls] of Object.entries(sports)) {
     if (ls.length > 1) bar.append(chip(t('sport_' + sp), F.sport === sp, () => { F.sport = sp; F.lg = F.team = null; refresh(); }));
-    for (const lg of ls) bar.append(chip(lgName(lg), F.lg === lg, () => { F.lg = lg; F.sport = F.team = null; refresh(); }, logo(D.index.leagues[lg].logo, 40)));
+    for (const lg of ls) bar.append(chip(lgName(lg), F.lg === lg, () => { F.lg = lg; F.sport = F.team = null; F.view = 'matches'; refresh(); }, logo(D.index.leagues[lg].logo, 40)));
   }
   if (F.team) {
     const T = team(F.team.lg, F.team.id);

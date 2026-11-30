@@ -18,7 +18,7 @@ Order matters so the site never goes blank: `main` has no `index.html` at its ro
 
 ## Next
 
-Logan wants more phases done before the switch-over. Soccer is in (see COVERAGE for what plays where). Next: the 2026 World Cup remade inside the new site from `legacy/world-cup-2026/data/` (ESPN's `soccer/fifa.world` for fixtures, lineups and results; the legacy highlight ids and regional sources for videos; knockout matchups hidden until earlier rounds are revealed; ideally the bracket). Then: player cards (stats only up to the last fully revealed game), the WNBA, PWHL and CFL, cricket and rugby, the 2027 Women's World Cup. Still to find: Canadian sources for the Premier League, Champions League and LaLiga.
+Logan wants more phases done before the switch-over. Done since the last handover: soccer, logo and colour refinements, opt-in hidden matchups, F1 session filters, and the 2026 World Cup as an archive with group tables and a bracket. Open choices for Logan: whether the World Cup's predictions game, leaderboards and squad pages should come across too. Then: player cards (stats only up to the last fully revealed game), the WNBA, PWHL and CFL, cricket and rugby, the 2027 Women's World Cup (it can follow the World Cup's archive pattern, or run live). Still to find: Canadian sources for the Premier League, Champions League and LaLiga.
 
 ## Useful commands
 

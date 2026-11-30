@@ -115,5 +115,22 @@
   "vs": "c.",
   "play": "Lire les faits saillants",
   "hide_matchups": "Masquer les affiches des séries et des phases éliminatoires",
-  "hide_matchups_p": "Savoir qui atteint un tour suivant dévoile des résultats précédents"
+  "hide_matchups_p": "Savoir qui atteint un tour suivant dévoile des résultats précédents",
+  "view_matches": "Matchs",
+  "view_groups": "Groupes",
+  "view_bracket": "Tableau",
+  "group": "Groupe",
+  "rd_r32": "Seizièmes de finale",
+  "rd_r16": "Huitièmes de finale",
+  "rd_qf": "Quarts de finale",
+  "rd_sf": "Demi-finales",
+  "rd_third": "Troisième place",
+  "rd_final": "Finale",
+  "revealed_of": "Classement d’après {n} des {m} résultats affichés",
+  "gp_p": "PJ",
+  "gp_w": "V",
+  "gp_d": "N",
+  "gp_l": "D",
+  "gp_gd": "DB",
+  "gp_pts": "Pts"
 }

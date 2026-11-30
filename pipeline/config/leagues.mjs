@@ -43,6 +43,10 @@ export const LEAGUES = {
   ligue1: soccer('fra.1', 'Europe/Paris', same('Ligue 1'), same('Ligue 1'), '/i/leaguelogos/soccer/500/9.png'),
   mls: soccer('usa.1', 'America/New_York', same('Major League Soccer'), same('MLS'), '/i/leaguelogos/soccer/500/19.png'),
   uwcl: soccer('uefa.wchampions', 'Europe/London', { en: "UEFA Women's Champions League", fr: 'Ligue des champions féminine de l’UEFA', es: 'UEFA Champions League Femenina' }, { en: "Women's Champions League", fr: 'Ligue des champions féminine', es: 'Champions League Femenina' }, '/i/leaguelogos/soccer/500/2408.png'),
+  // finished tournaments: imported once into pipeline/archive/ (see pipeline/tools/import-world-cup.mjs),
+  // not fetched on every run; pin keeps their filter chip visible after the tournament
+  wc: { ...soccer('fifa.world', 'America/New_York', { en: 'FIFA World Cup 2026', fr: 'Coupe du monde de la FIFA 2026', es: 'Copa Mundial de la FIFA 2026' },
+    { en: 'World Cup 2026', fr: 'Coupe du monde 2026', es: 'Mundial 2026' }, '/i/leaguelogos/soccer/500/4.png'), active: false, archive: 'wc2026', pin: true },
   // Next in line (phase 1b): data and channels exist, highlight sources still to confirm.
   wnba: { sport: 'basketball', espn: 'basketball/wnba', tz: 'America/New_York', color: '#ff6f00', active: false,
     names: { en: "Women's National Basketball Association", fr: 'WNBA', es: 'WNBA' }, short: { en: 'WNBA', fr: 'WNBA', es: 'WNBA' }, aliases: {} },

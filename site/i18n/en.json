@@ -118,5 +118,22 @@
   "vs": "v",
   "play": "Play highlights",
   "hide_matchups": "Hide playoff and knockout matchups",
-  "hide_matchups_p": "Who reaches a later round gives earlier results away"
+  "hide_matchups_p": "Who reaches a later round gives earlier results away",
+  "view_matches": "Matches",
+  "view_groups": "Groups",
+  "view_bracket": "Bracket",
+  "group": "Group",
+  "rd_r32": "Round of 32",
+  "rd_r16": "Round of 16",
+  "rd_qf": "Quarter-finals",
+  "rd_sf": "Semi-finals",
+  "rd_third": "Third place",
+  "rd_final": "Final",
+  "revealed_of": "Table from {n} of {m} results you’ve revealed",
+  "gp_p": "P",
+  "gp_w": "W",
+  "gp_d": "D",
+  "gp_l": "L",
+  "gp_gd": "GD",
+  "gp_pts": "Pts"
 }

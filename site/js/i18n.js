@@ -45,3 +45,10 @@ export function applyStatic(root = document) {
   root.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
   root.querySelectorAll('[data-t-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.tLabel)); n.title = t(n.dataset.tLabel); });
 }
+// round and group names for tournaments ("Round of 16" -> "Huitièmes de finale")
+export function roundOf(n) {
+  const s = n || '', g = /^Group ([A-L])$/.exec(s);
+  if (g) return `${t('group')} ${g[1]}`;
+  const r = /round of 32/i.test(s) ? 'r32' : /round of 16/i.test(s) ? 'r16' : /quarter/i.test(s) ? 'qf' : /semi/i.test(s) ? 'sf' : /3rd|third/i.test(s) ? 'third' : /^final$/i.test(s) ? 'final' : null;
+  return r ? t('rd_' + r) : s;
+}

@@ -115,5 +115,22 @@
   "vs": "vs.",
   "play": "Ver el resumen",
   "hide_matchups": "Ocultar los cruces de playoffs y eliminatorias",
-  "hide_matchups_p": "Saber quién llega a la siguiente ronda revela resultados anteriores"
+  "hide_matchups_p": "Saber quién llega a la siguiente ronda revela resultados anteriores",
+  "view_matches": "Partidos",
+  "view_groups": "Grupos",
+  "view_bracket": "Cuadro",
+  "group": "Grupo",
+  "rd_r32": "Dieciseisavos de final",
+  "rd_r16": "Octavos de final",
+  "rd_qf": "Cuartos de final",
+  "rd_sf": "Semifinales",
+  "rd_third": "Tercer lugar",
+  "rd_final": "Final",
+  "revealed_of": "Tabla con {n} de {m} resultados mostrados",
+  "gp_p": "PJ",
+  "gp_w": "G",
+  "gp_d": "E",
+  "gp_l": "P",
+  "gp_gd": "DG",
+  "gp_pts": "Pts"
 }
