@@ -100,8 +100,8 @@ function card(e, list) {
     : part ? `<span class="half a"></span><span class="half h"></span>${clin.has(Lid) ? img('a', logoFor(L, pl)) : '<span class="lo a q">?</span>'}${clin.has(Rid) ? img('h', logoFor(R, pr)) : '<span class="lo h q">?</span>'}`
     : locked ? `<img class="lgmark" src="${lg}" alt=""><span class="locknote">${esc(lockName)}</span>`
     : `<span class="half a"></span><span class="half h"></span>${img('a', logoFor(L, cl))}${img('h', logoFor(R, cr))}`;
-  if (S.watched[e.id]) x += '<span class="badge w" aria-hidden="true">✓</span>';
-  if (st !== 'play') x += `<span class="badge s" aria-hidden="true">${{ link: '↗', none: '⊘', pending: '…' }[st]}</span>`;
+  // no watched tick or YouTube arrow on the cards (clutter); only 'no highlights' and 'highlights coming' get a mark
+  if (st === 'none' || st === 'pending') x += `<span class="badge s" aria-hidden="true">${{ none: '⊘', pending: '…' }[st]}</span>`;
   b.innerHTML = x;
   b.addEventListener('click', () => openGame(e, list, renderFeed));
   return b;

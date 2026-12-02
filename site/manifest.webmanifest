@@ -1,6 +1,6 @@
 {
-  "name": "BLACKOUT · highlights without the score",
-  "short_name": "BLACKOUT",
+  "name": "Blackout · highlights without the score",
+  "short_name": "Blackout",
   "description": "Official highlights with every score hidden until you choose to see it.",
   "start_url": "./",
   "scope": "./",
