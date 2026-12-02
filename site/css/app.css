@@ -178,3 +178,4 @@ button,input,select{font:inherit;color:inherit}a{color:inherit}[hidden]{display:
 /* clinched places in locked World Cup games (as the World Cup edition did) */
 .lo.q{display:grid;place-items:center;font-size:clamp(28px,5vw,46px);font-weight:800;color:rgba(255,255,255,.5);filter:none}
 .bt.clin{opacity:.82}
+.foot .bmc::before{content:'☕ '}
